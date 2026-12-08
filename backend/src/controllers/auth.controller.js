@@ -53,10 +53,10 @@ export const login = wrap(async (req, res) => {
   await q('update users set failed_attempts=0,locked_until=null,last_login_at=now(),last_login_ip=$2 where id=$1', [u.id, req.ip || null])
   const [log] = await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,true) returning id', [u.id, b.nick, req.ip || null, ua])
   checkVpn(req.ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id])).catch(() => {})
-  res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict', maxAge: 8 * 3600e3, path: '/' })
+  res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: env.NODE_ENV === 'production' ? 'none' : 'strict', maxAge: 8 * 3600e3, path: '/' })
   res.json(await sessionUser(await loadUser(u.id)))
 })
-export const logout = (req, res) => { res.clearCookie(COOKIE, { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }); res.json({ ok: true }) }
+export const logout = (req, res) => { res.clearCookie(COOKIE, { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: env.NODE_ENV === 'production' ? 'none' : 'strict', path: '/' }); res.json({ ok: true }) }
 export const me = wrap(async (req, res) => res.json(await sessionUser(req.user)))
 export const forgot = wrap(async (req, res) => { // resposta idêntica exista o nick ou não (não revela quem tem conta)
   const b = z.object({ nick }).parse(req.body); const code = newCode()
