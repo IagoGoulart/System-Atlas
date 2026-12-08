@@ -1,0 +1,15 @@
+import { useState } from 'react'; import { Link } from 'react-router-dom'; import { History, SearchX, Search } from 'lucide-react'
+import { Avatar, Button, CopyButton, Empty, Modal, SearchInput, PageHeader } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { useApi, useDebounced } from '../../hooks/useApi.js'; import { prof } from '../../utils/format.js'
+export default function SearchMilitary() {
+  const [q, setQ] = useState(''); const dq = useDebounced(q.trim(), 250); const [sel, setSel] = useState(null); const [recent, setRecent] = useState([])
+  const { data: res, loading, error, reload } = useApi(dq ? `/users/search?q=${encodeURIComponent(dq)}` : null); const { data: p, loading: lp, error: ep } = useApi(sel ? `/users/${encodeURIComponent(sel)}` : null)
+  const open = nick => { setSel(nick); setRecent(r => [nick, ...r.filter(x => x !== nick)].slice(0, 5)) }
+  return (<><PageHeader title="Pesquisar Militar" desc="Encontre um militar pelo nickname do Habbo." />
+    <div className="card" style={{ maxWidth: 720 }}><SearchInput value={q} onChange={setQ} placeholder="Digite o nickname Habbo" />
+      {recent.length > 0 && <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}><span className="meta row" style={{ gap: 4 }}><History size={14} strokeWidth={1.75} />Buscas recentes</span>{recent.map(n => <button key={n} className="chip" onClick={() => setQ(n)}>{n}</button>)}</div>}</div>
+    <div style={{ maxWidth: 720, marginTop: 16 }}>{!q.trim() ? <Empty icon={Search} title="Comece digitando um nickname" text="Os resultados aparecem enquanto você digita." />
+      : <AsyncView loading={loading || q.trim() !== dq} error={error} reload={reload}>{(res || []).length ? <div className="card flush">{res.map(x => <button key={x.nick} className="list-item qa" style={{ background: '#fff', border: 0 }} onClick={() => open(x.nick)}><Avatar nick={x.nick} size={44} /><div><strong>{x.nick}</strong><div className="meta">{x.rank}</div></div></button>)}</div>
+        : <Empty icon={SearchX} title={`Nenhum militar encontrado para "${q}"`} text="Confira a grafia do nickname." action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />}</AsyncView>}</div>
+    <Modal open={!!sel} onClose={() => setSel(null)} title="Resultado da pesquisa" footer={p && <><Link className="btn" to={prof(p.nick)}>Abrir perfil completo</Link><CopyButton primary label="Copiar identificação militar" text={`${p.name || p.nick} - ${p.joined || 'sem data'} - ${p.rank}`} /></>}>
+      {lp ? <div className="empty" role="status">Carregando</div> : ep ? <p className="err">{ep}</p> : p && <div className="row" style={{ gap: 24 }}><Avatar nick={p.nick} variant="full" /><dl className="kv" style={{ flex: 1 }}><dt>Nickname</dt><dd><strong>{p.nick}</strong></dd><dt>Nome</dt><dd>{p.name || 'Não informado'}</dd><dt>Patente</dt><dd>{p.rank}</dd><dt>Divisão</dt><dd>{p.division || 'Sem divisão'}</dd><dt>Data de entrada</dt><dd>{p.joined || '-'}</dd></dl></div>}</Modal></>)
+}

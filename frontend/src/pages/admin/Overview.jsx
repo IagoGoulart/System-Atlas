@@ -1,0 +1,20 @@
+import { Link, useNavigate } from 'react-router-dom'; import { Users, UserCheck, UserMinus, UserPlus, TrendingUp, UserX, AlertTriangle, Inbox, CalendarClock, GraduationCap } from 'lucide-react'
+import { Avatar, Badge, Empty, PageHeader } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { AreaChart, BarChart, HBarChart } from '../../components/Charts.jsx'; import { OPS } from '../../config/operations.js'; import { useApi } from '../../hooks/useApi.js'; import { fmt } from '../../utils/format.js'
+const S = 'var(--secondary)'
+export default function Overview() {
+  const nav = useNavigate(); const { data: s, loading, error, reload } = useApi('/admin/stats')
+  return (<><PageHeader title="Visão geral" desc="Dados acumulados desde a fundação. Clique em um número ou em uma barra para ver os registros." /><AsyncView loading={loading} error={error} reload={reload}>{s && <>
+    <div className="kpis" style={{ marginBottom: 20 }}>{[[Users, 'Total de militares cadastrados', s.total, '/militares'], [UserCheck, 'Militares ativos', s.ativos, '/militares'], [UserMinus, 'Militares desligados', s.desligados, '/demissoes'], [UserPlus, 'Cadastros pendentes', s.cadastros, '/admin/solicitacoes'], [CalendarClock, 'Em aval agora', s.emAval, '/avais'],
+      [TrendingUp, 'Total de promoções', s.promocoes, '/promocoes'], [UserX, 'Total de demissões', s.demissoes, '/demissoes'], [AlertTriangle, 'Total de advertências', s.advertencias, '/advertencias'], [GraduationCap, 'Total de aulas', s.aulas, '/aulas'], [Inbox, 'Solicitações pendentes', s.solicitacoes, '/admin/solicitacoes']].map(([I, l, v, to]) =>
+      <Link to={to} className="card kpi link" key={l}><span className="ic"><I size={20} strokeWidth={1.75} /></span><div><b>{v}</b><span className="meta">{l}</span></div></Link>)}</div>
+    <div className="grid2" style={{ marginBottom: 20 }}>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Crescimento do efetivo</h2><AreaChart labels={s.months} values={s.growth} unit="militares" /></section>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Promoções ao longo do tempo</h2><BarChart labels={s.months} values={s.promos} unit="promoções" onBar={i => nav(`/promocoes?month=${s.monthKeys[i]}`)} /></section>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Demissões ao longo do tempo</h2><BarChart labels={s.months} values={s.fires} color={S} unit="demissões" onBar={i => nav(`/demissoes?month=${s.monthKeys[i]}`)} /></section>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Aulas ao longo do tempo</h2><BarChart labels={s.months} values={s.lessonsMonthly} color={S} unit="aulas" onBar={i => nav(`/aulas?month=${s.monthKeys[i]}`)} /></section>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Militares por divisão</h2>{s.byDivision.length ? <HBarChart rows={s.byDivision} onRow={r => nav(`/divisoes/${r[2]}`)} /> : <p className="meta">Nenhum militar em divisões ainda.</p>}</section>
+      <section className="card"><h2 style={{ fontSize: 16, marginBottom: 12 }}>Aulas mais ministradas</h2>{s.byLesson.length ? <HBarChart rows={s.byLesson} color={S} onRow={r => nav(`/aulas?lesson=${r[2]}`)} /> : <p className="meta">Nenhuma aula registrada ainda.</p>}</section></div>
+    <h2 style={{ marginBottom: 12 }}>Atividades recentes</h2>
+    {s.activities.length ? <div className="card flush">{s.activities.map((a, i) => { const o = OPS[a.kind]; return <div className="list-item" key={i}><Avatar nick={a.target} size={40} /><div className="grow"><strong>{a.target}</strong><div className="meta">{a.text}</div></div><Badge tone={o.tone} icon={o.icon}>{o.one}</Badge><div style={{ textAlign: 'right' }}><div style={{ fontWeight: 500 }}>{a.by}</div><div className="meta">{fmt(a.at)}</div></div></div> })}</div>
+      : <Empty icon={Inbox} title="Nenhuma atividade ainda" text="As operações registradas aparecerão aqui." />}</>}</AsyncView></>)
+}

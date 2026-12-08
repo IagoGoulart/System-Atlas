@@ -1,0 +1,22 @@
+import { useParams, Link } from 'react-router-dom'; import { ChevronsUp, ChevronsDown, AlertTriangle, BadgeCheck, TrendingUp, TrendingDown, UserX, UserSearch, CalendarClock, GraduationCap } from 'lucide-react'
+import { Avatar, Badge, Breadcrumb, CopyButton, Empty } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { useApi } from '../../hooks/useApi.js'; import { useAuth } from '../../context/AuthContext.jsx'; import { fmt, fmtDate } from '../../utils/format.js'
+const T = { promotion: ['green', ChevronsUp, 'Promoção'], demotion: ['amber', ChevronsDown, 'Rebaixamento'], warning: ['orange', AlertTriangle, 'Advertência'], join: ['green', BadgeCheck, 'Ingresso'], lesson: ['blue', GraduationCap, 'Aula'] }
+const ST = { ativo: ['green', 'Ativo'], suspenso: ['amber', 'Suspenso'], desligado: ['red', 'Desligado'], bloqueado: ['red', 'Bloqueado'] }
+export default function Profile() {
+  const nick = useParams().nick; const { user } = useAuth(); const { data: p, loading, error, reload } = useApi(`/users/${encodeURIComponent(nick)}`)
+  if (error && /não encontrado/i.test(error)) return <Empty icon={UserSearch} title="Militar não encontrado" text="Confira o nickname ou use a pesquisa." action={<Link className="btn" to="/pesquisar">Pesquisar militar</Link>} />
+  const perms = user.permissions; const own = p && p.nick === user.nick; const q = p ? `?nick=${encodeURIComponent(p.nick)}` : ''
+  const ops = [['/promocoes/nova', TrendingUp, 'Promover militar', 'hr.operations'], ['/rebaixamentos/nova', TrendingDown, 'Registrar rebaixamento', 'hr.operations'], ['/advertencias/nova', AlertTriangle, 'Registrar advertência', 'hr.operations'], ['/demissoes/nova', UserX, 'Demitir militar', 'hr.dismiss', true]].filter(x => perms.includes(x[3]))
+  return (<AsyncView loading={loading} error={error} reload={reload}>{p && <><Breadcrumb items={[['Militares', '/militares'], [p.nick]]} />
+    <div className="card profile-top" style={{ marginBottom: 16 }}><Avatar nick={p.nick} variant="full" />
+      <div className="grow"><div className="row"><h1>{p.nick}</h1><Badge tone={(ST[p.status] || ST.ativo)[0]}>{(ST[p.status] || ST.ativo)[1]}</Badge>{p.leave && <Badge tone="amber" icon={CalendarClock}>Em aval até {fmtDate(p.leave.endsAt)}</Badge>}</div>{p.name && <div className="meta" style={{ margin: '4px 0 12px' }}>{p.name}</div>}
+        <div className="meta" style={{ marginBottom: 8 }}>Aulas ministradas: {p.lessonsTaught}</div>{p.online !== null && <span className={`hab ${p.online ? 'on' : ''}`}><i />{p.online ? 'Online · Agora' : p.lastAccess ? `Offline · Última vez ${fmt(p.lastAccess)}` : 'Offline'}</span>}</div>
+      <CopyButton label="Copiar identificação" text={`${p.name || p.nick} - ${p.joined || 'sem data'} - ${p.rank}`} /></div>
+    <div className="card meta4" style={{ marginBottom: 20 }}>{[['Patente', p.rank], ['Data de ingresso', p.joined || '-'], ['Divisão', p.division || 'Sem divisão'], ['Cargo divisional', p.divisionRole || '-']].map(([k, v]) => <div key={k}><div className="meta">{k}</div><div style={{ fontWeight: 600 }}>{v}</div></div>)}</div>
+    <div className="layout2"><section className="card"><h2 style={{ marginBottom: 20 }}>Histórico militar</h2>
+      {p.history.length ? <div className="tl">{p.history.map((e, i) => { const [tone, I, label] = T[e.type]; return <div className="tl-i" key={i}><span className={`tl-n badge-${tone}`}><I size={16} strokeWidth={1.75} /></span>
+        <div className="row" style={{ gap: 8 }}><Badge tone={tone}>{label}</Badge><span className="meta">{fmt(e.at)}</span></div><div style={{ fontWeight: 600, margin: '6px 0 2px' }}>{e.title}</div>
+        {e.comment && <p style={{ margin: '0 0 8px', color: '#374151' }}>{e.comment}</p>}{e.by && <div className="row" style={{ gap: 8 }}><Avatar nick={e.by} size={24} /><span className="meta">{e.by}</span></div>}</div> })}</div> : <p className="meta">Nenhum registro no histórico ainda.</p>}</section>
+      {ops.length > 0 && !own && <aside className="card"><h2 style={{ fontSize: 16, marginBottom: 4 }}>Operações de RH</h2><p className="meta" style={{ margin: '0 0 12px' }}>Abre a operação já com {p.nick} selecionado.</p>
+        <div className="stack" style={{ gap: 8 }}>{ops.map(([to, I, l, , danger]) => <Link key={to} to={to + q} className={`btn ${danger ? 'danger-link' : ''}`} style={{ justifyContent: 'flex-start' }}><I size={16} strokeWidth={1.75} />{l}</Link>)}</div></aside>}</div></>}</AsyncView>)
+}

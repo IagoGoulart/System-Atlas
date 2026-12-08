@@ -1,0 +1,15 @@
+import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, idParam } from '../utils/http.js'; import { audit } from '../utils/log.js'
+const body = z.object({ name: z.string().trim().min(2).max(40), abbr: z.string().trim().min(1).max(10), category: z.enum(['Praças', 'Oficiais', 'Alto Comando']) })
+const LIST = `select r.id,r.name,r.abbr,r.category,r.sort_order "order",(select count(*)::int from users u where u.rank_id=r.id and u.status in ('ativo','suspenso')) active from ranks r order by r.sort_order`
+export const list = wrap(async (req, res) => res.json(await q(LIST)))
+export const create = wrap(async (req, res) => { const b = body.parse(req.body)
+  const r = await tx(async c => { const { rows: [{ m }] } = await c.query('select coalesce(max(sort_order),0)+1 m from ranks'); const { rows: [x] } = await c.query('insert into ranks(name,abbr,category,sort_order) values($1,$2,$3,$4) returning id', [b.name, b.abbr, b.category, m]); await audit(c, { req, type: 'Configuração', action: 'Criou patente', target: b.name, after: b }); return x }); res.status(201).json(r) })
+export const update = wrap(async (req, res) => { const id = idParam(req); const b = body.parse(req.body)
+  await tx(async c => { const { rows: [o] } = await c.query('select name,abbr,category from ranks where id=$1 for update', [id]); if (!o) throw new AppError(404, 'Patente não encontrada.'); await c.query('update ranks set name=$1,abbr=$2,category=$3 where id=$4', [b.name, b.abbr, b.category, id]); await audit(c, { req, type: 'Configuração', action: 'Editou patente', target: b.name, before: o, after: b }) }); res.json({ ok: true }) })
+export const reorder = wrap(async (req, res) => { const b = z.object({ ids: z.array(z.number().int()).min(1).max(100) }).parse(req.body) // 1ª posição = menor patente
+  await tx(async c => { const { rows: [{ n }] } = await c.query('select count(*)::int n from ranks'); if (new Set(b.ids).size !== n || b.ids.length !== n) throw new AppError(400, 'Lista de patentes incompleta.')
+    await c.query('update ranks set sort_order=x.pos from unnest($1::int[]) with ordinality as x(id,pos) where ranks.id=x.id', [b.ids]); await audit(c, { req, type: 'Configuração', action: 'Reordenou patentes', after: b.ids }) }); res.json({ ok: true }) })
+export const remove = wrap(async (req, res) => { const id = idParam(req)
+  await tx(async c => { const { rows: [r] } = await c.query(`select name,is_default,(select count(*)::int from users u where u.rank_id=ranks.id and u.status in ('ativo','suspenso')) active from ranks where id=$1 for update`, [id]); if (!r) throw new AppError(404, 'Patente não encontrada.')
+    if (r.active > 0) throw new AppError(409, `Exclusão bloqueada: há ${r.active} militares ativos nesta patente.`); if (r.is_default) throw new AppError(409, 'A patente inicial não pode ser excluída.')
+    await c.query('delete from ranks where id=$1', [id]); await audit(c, { req, type: 'Configuração', action: 'Excluiu patente', target: r.name }) }); res.json({ ok: true }) })

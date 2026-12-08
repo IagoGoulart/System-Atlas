@@ -1,0 +1,1 @@
+export default function Steps({ current, total, label }) { return <div className="steps"><div className="bars">{Array.from({ length: total }, (_, i) => <i key={i} className={i < current ? 'on' : ''} />)}</div><span className="meta">{label || `Etapa ${current} de ${total}`}</span></div> }

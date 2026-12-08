@@ -1,0 +1,67 @@
+# SYSTEM ATLAS
+
+Front-end: React + Vite (`frontend/`). Back-end: Node.js + Express + PostgreSQL (`backend/`).
+
+## Instalação (passo a passo)
+1. Instale Node.js 18+ e PostgreSQL 14+.
+2. Crie o banco: `createdb atlas` (ou pelo pgAdmin).
+3. Rode o arquivo `backend/database/init.sql` nesse banco (cria todas as tabelas e os dados iniciais).
+4. Backend: `cd backend && npm install && cp .env.example .env`. Preencha `DATABASE_URL` e `JWT_SECRET` (mínimo 32 caracteres; o `.env.example` mostra como gerar).
+5. Crie o primeiro administrador: `ADMIN_NICK=SeuNick ADMIN_PASSWORD='SuaSenha123' npm run create-admin`.
+6. Inicie: `npm run dev` (API em http://localhost:3333).
+7. Frontend: `cd frontend && npm install && npm run dev` (site em http://localhost:5173).
+
+## Segurança já implementada no backend
+- Senhas com bcrypt (custo 12); nunca em texto. Login com mensagem genérica e tempo de resposta igualado (não revela se o nick existe).
+- Sessão em cookie `httpOnly` + `SameSite=Strict` + `Secure` em produção (o JavaScript do site não enxerga o token). Suspender, demitir ou trocar a senha derruba as sessões na hora (`token_version`).
+- Bloqueio de conta após 5 senhas erradas (15 min) e limite de requisições por IP (geral e nas rotas de autenticação).
+- Proteção CSRF: checagem de `Origin` em toda requisição que altera dados, CORS fechado no endereço do front.
+- Cabeçalhos de segurança (helmet), corpo limitado, erros internos nunca vazam ao cliente.
+- 100% das consultas ao banco com parâmetros (sem SQL injection). Validação de todas as entradas com zod.
+- HTML dos editores é higienizado no servidor (sem XSS). Upload só de imagem (confere o conteúdo, não o nome), máx. 3 MB, nome aleatório, servido com `nosniff`.
+- Permissões por cargo (união de todos os cargos), checadas no servidor em cada rota (`backend/src/routes/index.js` é o mapa de quem pode o quê). Regras de hierarquia nas operações (ninguém age em si mesmo nem em patente igual/superior).
+- Código de verificação aleatório, validade de 15 min, 5 tentativas, uso único. Recuperação de senha com token de uso único.
+- Log de auditoria que o banco impede de alterar (só a Administração Máxima apaga, e a exclusão também é registrada).
+
+## Antes de publicar na internet
+- Use HTTPS e `NODE_ENV=production`. Atrás de proxy (Nginx, Render, Railway) defina `TRUST_PROXY=1`.
+- No banco, use o usuário limitado do bloco opcional no final de `init.sql`.
+- Faça backup do banco e mantenha as dependências atualizadas (`npm audit`).
+
+## Status
+Todas as telas usam a API e o banco. Não há mais dados de exemplo. A página `/design-system` é só uma referência visual.
+
+## Onde ficam os arquivos enviados
+As imagens (publicações, divisões, logotipo, editor de texto) ficam na pasta `backend/uploads` (configurável em `UPLOAD_DIR`), e não no banco. Inclua essa pasta nos backups e, em hospedagem, use um disco persistente.
+
+## Quem pode o quê (padrão do `init.sql`)
+- Administração Máxima: tudo, e é a única que anula operações, mexe em cargos e exclui registros de auditoria.
+- Recursos Humanos: operações (promover, rebaixar, advertir, contratar, vendas), Dashboard (Visão Geral e Solicitações), documentos e scripts.
+- Corregedoria: operações, Dashboard (Visão Geral, Segurança e Auditoria).
+- Marketing: publicações e documentos.
+Tudo isso pode ser ajustado em Dashboard > Cargos e Permissões. Quem dá o cargo a um militar é a Administração Máxima, no mesmo lugar.
+
+## Divisões, cargos e permissões
+- Cada divisão tem os cargos Líder, Vice-líder e Integrante (e os que você criar só para ela). Em Divisões > Gerenciar, a administração define o que cada cargo pode fazer **dentro daquela divisão**. Quem entra na divisão recebe as permissões do cargo automaticamente e perde ao sair.
+- Por padrão, Líder e Vice-líder gerenciam os membros da própria divisão (adicionar, remover, trocar o cargo). Só a administração altera o Líder, o Vice-líder, a imagem e as permissões, e cria ou exclui divisões.
+- Em Dashboard > Cargos e Permissões ficam só os cargos globais (como Administração Máxima, RH, Corregedoria, Marketing).
+
+## Aulas
+- Dashboard > Aulas: a administração cria as aulas e escolhe **quais divisões** as ministram.
+- Portal > Aulas: quem tem a permissão "Registrar aulas" (por cargo global ou por cargo na divisão) **e é de uma divisão responsável pela aula** registra: aula, data e hora, alunos (pelo menos um) e observação. A lista mostra o aluno em destaque e, embaixo, quem ministrou; a aula também aparece no histórico do perfil de cada aluno. O System não avalia aulas. Só a Administração Máxima anula.
+- Cada script pertence a uma aula. Quem tem "Ver scripts" lê, e quem tem "Criar, editar e excluir scripts" cria.
+
+## Avais e trocas de nick
+Portal > Avais e Trocas de Nick lista quem está em aval (a partir da aprovação, pelos dias pedidos), os avais encerrados e as trocas de nick. O motivo do aval só aparece para quem pode ver operações. O perfil mostra "Em aval até ...".
+
+## Aparência
+Dashboard > Configurações: nome do System (vale como nome da corporação), logotipo, cor principal e secundária (com aviso de contraste) e a imagem de fundo do painel das telas de login, cadastro e recuperação de senha. As cores de significado (verde, vermelho, âmbar e azul) são fixas.
+
+## Imagens nos textos
+Em documentos, scripts e publicações, clique numa imagem dentro do editor para colocá-la ao lado do texto (esquerda ou direita), centralizar ou mudar o tamanho.
+
+## Atualizando um banco já criado
+Rode, nesta ordem e uma vez cada, `backend/database/migration-002-completa.sql` e `migration-003-aulas-por-divisao.sql` (ele inclui tudo que for preciso, inclusive a anulação de operações, e pode ser repetido sem problema).
+
+## Segurança em produção
+Veja `deploy/SERVIDOR-LINUX.md` (checklist do servidor) e `deploy/nginx.conf.example`. O backend já tem um escudo contra varreduras (variável `SHIELD`): em produção ele bloqueia por 30 minutos quem procura `.env`, `.git`, `wp-login.php`, usa `../`, injeção na URL ou ferramentas como sqlmap e nikto. Para testar o próprio site com essas ferramentas, use `SHIELD=off` só durante o teste.
