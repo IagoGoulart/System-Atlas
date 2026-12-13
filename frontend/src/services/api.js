@@ -1,5 +1,7 @@
 
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_URL = import.meta.env.PROD
+  ? ''
+  : (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 // Cliente HTTP único. A sessão vai em cookie httpOnly.
 export class ApiError extends Error {
