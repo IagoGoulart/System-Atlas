@@ -10,6 +10,7 @@ import {
   AlignRight,
   Maximize2,
   Palette,
+  Plus,
 } from "lucide-react";
 import { uploadImage } from "../services/api.js";
 import { useToast } from "./ui/index.js";
@@ -27,16 +28,35 @@ const B = ({ icon: I, l, onClick, text, disabled }) => (
     {text}
   </button>
 );
-const textColors = [
-  { label: "Padrão", value: "#111827" },
-  { label: "Vermelho", value: "#b91c1c" },
-  { label: "Laranja", value: "#c2410c" },
-  { label: "Âmbar", value: "#a16207" },
-  { label: "Verde", value: "#15803d" },
-  { label: "Turquesa", value: "#0f766e" },
-  { label: "Azul", value: "#1d4ed8" },
-  { label: "Roxo", value: "#6d28d9" },
-  { label: "Rosa", value: "#be185d" },
+const textColorRows = [
+  [
+    "#000000", "#434343", "#666666", "#999999", "#b7b7b7",
+    "#cccccc", "#d9d9d9", "#eeeeee", "#f3f3f3", "#ffffff",
+  ],
+  [
+    "#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00",
+    "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff",
+  ],
+  [
+    "#e6b8af", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3",
+    "#d0e0e3", "#cfe2f3", "#d9d2e9", "#ead1dc", "#f4cccc",
+  ],
+  [
+    "#dd7e6b", "#ea9999", "#f9cb9c", "#ffe599", "#b6d7a8",
+    "#a2c4c9", "#9fc5e8", "#b4a7d6", "#d5a6bd", "#ea9999",
+  ],
+  [
+    "#cc4125", "#e06666", "#f6b26b", "#ffd966", "#93c47d",
+    "#76a5af", "#6fa8dc", "#8e7cc3", "#c27ba0", "#e06666",
+  ],
+  [
+    "#a61c00", "#cc0000", "#e69138", "#f1c232", "#6aa84f",
+    "#45818e", "#3d85c6", "#674ea7", "#a64d79", "#cc0000",
+  ],
+  [
+    "#85200c", "#990000", "#b45f06", "#bf9000", "#38761d",
+    "#134f5c", "#0b5394", "#351c75", "#741b47", "#990000",
+  ],
 ];
 // Editor de texto: negrito, título, lista, link e imagem. Clique numa imagem para colocá-la ao lado do texto (esquerda/direita), centralizar ou mudar o tamanho.
 export default function RichEditor({
@@ -58,6 +78,8 @@ export default function RichEditor({
   const [hasTextSelection, setHasTextSelection] = useState(false);
   const [activeColor, setActiveColor] = useState("#111827");
   const [customColor, setCustomColor] = useState("#1d4ed8");
+  const [customColors, setCustomColors] = useState([]);
+  const [hasPendingCustomColor, setHasPendingCustomColor] = useState(false);
   const [colorStatus, setColorStatus] = useState("");
   useEffect(() => {
     ed.current.innerHTML = value;
@@ -146,6 +168,24 @@ export default function RichEditor({
     setColorStatus(
       `Cor ${colorLabel.toLowerCase()} aplicada ao trecho selecionado.`,
     );
+  };
+  const addCustomColor = () => {
+    const color = customColor.toLowerCase();
+    setCustomColors((colors) =>
+      colors.includes(color) ? colors : [...colors, color],
+    );
+    setHasPendingCustomColor(false);
+    if (
+      hasTextSelection &&
+      colorSelection.current &&
+      ed.current.contains(colorSelection.current.commonAncestorContainer)
+    ) {
+      applyColor(color);
+    } else {
+      setColorStatus(
+        "Cor personalizada adicionada. Selecione um trecho para aplicá-la.",
+      );
+    }
   };
   const link = () => {
     const url = window.prompt("Endereço do link (começando com https://)");
@@ -242,49 +282,99 @@ export default function RichEditor({
               aria-label="Cores do texto"
             >
               <span className="editor-color-title">Cor do texto</span>
-              {hasTextSelection ? (
-                <>
-                  <div className="editor-color-swatches">
-                    {textColors.map(({ label: colorLabel, value }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="editor-color-swatch"
-                        style={{ backgroundColor: value }}
-                        aria-label={colorLabel}
-                        aria-pressed={activeColor === value}
-                        title={colorLabel}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyColor(value, colorLabel)}
-                      />
-                    ))}
-                  </div>
-                  <label
-                    className="editor-custom-label"
-                    htmlFor={customColorInputId}
-                  >
-                    Cor personalizada
-                    <input
-                      id={customColorInputId}
-                      type="color"
-                      value={customColor}
-                      onChange={(e) => setCustomColor(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => applyColor(customColor)}
-                  >
-                    Aplicar cor
-                  </button>
-                </>
-              ) : (
+              {!hasTextSelection && (
                 <p className="editor-color-hint">
-                  Selecione um trecho no editor para habilitar as cores.
+                  Selecione um trecho para aplicar uma cor.
                 </p>
               )}
+              <div
+                className="editor-color-swatches"
+                role="group"
+                aria-label="Cores predefinidas"
+              >
+                {textColorRows.flatMap((row, rowIndex) =>
+                  row.map((color, colorIndex) => (
+                    <button
+                      key={`${rowIndex}-${colorIndex}`}
+                      type="button"
+                      className="editor-color-swatch"
+                      style={{ backgroundColor: color }}
+                      aria-label={`Aplicar cor ${color}`}
+                      aria-pressed={activeColor === color}
+                      title={color}
+                      disabled={!hasTextSelection}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyColor(color, color)}
+                    />
+                  )),
+                )}
+              </div>
+              <div
+                className="editor-custom-colors"
+                role="group"
+                aria-label="Cores personalizadas"
+              >
+                <span className="editor-custom-title">
+                  CORES PERSONALIZADAS
+                </span>
+                <div className="editor-custom-swatches">
+                  {customColors.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="editor-color-swatch"
+                      style={{ backgroundColor: color }}
+                      aria-label={`Aplicar cor personalizada ${color}`}
+                      aria-pressed={activeColor === color}
+                      title={color}
+                      disabled={!hasTextSelection}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyColor(color)}
+                    />
+                  ))}
+                  {hasPendingCustomColor && (
+                    <>
+                      <span
+                        className="editor-color-swatch editor-color-pending"
+                        style={{ backgroundColor: customColor }}
+                        aria-label={`Nova cor ${customColor}`}
+                        title={customColor}
+                      />
+                      <button
+                        type="button"
+                        className="editor-color-add"
+                        aria-label={
+                          hasTextSelection
+                            ? "Adicionar e aplicar cor personalizada"
+                            : "Adicionar cor personalizada"
+                        }
+                        title="Adicionar cor personalizada"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={addCustomColor}
+                      >
+                        Adicionar
+                      </button>
+                    </>
+                  )}
+                  <label
+                    className="editor-color-add-icon"
+                    title="Adicionar cor personalizada"
+                  >
+                    <Plus size={16} strokeWidth={2} />
+                    <input
+                      id={customColorInputId}
+                      className="editor-color-input"
+                      type="color"
+                      value={customColor}
+                      aria-label="Escolher cor personalizada"
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        setHasPendingCustomColor(true);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
           )}
         </div>
