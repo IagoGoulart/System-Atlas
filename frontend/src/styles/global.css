@@ -94,7 +94,7 @@ background-image:linear-gradient(135deg,rgba(255,255,255,.05) 25%,transparent 25
 .pstep{display:flex;gap:12px;align-items:center;padding:10px 0;text-align:left;border-bottom:1px solid var(--border)}.pstep:last-child{border:0}
 /* ===== Busca do header, imagens, responsivo ===== */
 .shell>div{min-width:0}.menu-btn{display:none;padding:0;width:40px}.scrim{display:none}.admin-top{display:none}
-.topbar{display:grid;grid-template-columns:1fr minmax(260px,480px) 1fr;gap:16px}.topbar .user{justify-self:end}
+.topbar{display:grid;grid-template-columns:1fr minmax(260px,480px) 1fr;gap:16px}.topbar .user{justify-self:end}.topbar .avatar-bust img{width:140%;height:140%;max-width:none;max-height:none;flex:0 0 auto;object-fit:cover}
 .hs{position:relative}.hs .input{background:var(--bg)}.kbd{border:1px solid var(--input);border-radius:4px;padding:0 6px;font-size:12px;color:var(--muted);background:#fff}
 .hs-pop{position:absolute;left:0;right:0;top:46px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);z-index:45;overflow:hidden}
 .hs-i{display:flex;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;background:#fff;font:inherit;cursor:pointer;text-align:left;color:inherit}.hs-i:hover,.hs-i.on{background:var(--tint)}
@@ -122,7 +122,7 @@ background-image:linear-gradient(135deg,rgba(255,255,255,.05) 25%,transparent 25
 .grow,.op-comment,.prose,.kv dd,.list-item strong,.card.row strong{overflow-wrap:anywhere}
 .list-item,.card.row,.op-top,.rank-row,.page-head{flex-wrap:wrap}.list-item>.grow{min-width:160px}.card.row>.grow{min-width:120px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}.logo span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(min-width:901px){.topbar{grid-template-columns:minmax(0,1fr) minmax(200px,440px) auto}}
+@media(min-width:901px){.topbar{grid-template-columns:minmax(0,1fr) minmax(200px,440px) minmax(0,1fr)}}
 @media(max-width:1200px){.grid4{grid-template-columns:repeat(2,1fr)}.topbar .user>div:last-child{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:1100px){.layout2,.master,.diff{grid-template-columns:1fr}.meta4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.card{padding:16px}.page-head>.row{width:100%}.page-head>.row>.btn{flex:1}.modal-f>*{flex:1 1 100%}.op-top .badge:last-child{margin-left:auto}.pub-b .row{flex-wrap:wrap}.modal{max-height:92vh}}
