@@ -66,11 +66,14 @@ Dashboard > Hierarquia e Patentes > **Gerenciar categorias**: criar, renomear e 
 ## Membros (Dashboard)
 Dashboard > **Membros**: todos os ativos, suspensos, bloqueados e desligados, com dados privados (IP, datas, quem aprovou, último acesso, VPN, IP compartilhado) e as ações Suspender, Bloquear e Reativar (motivo obrigatório e confirmação digitando o nick). Exige a permissão **"Dashboard: membros"**, que só a Administração Máxima tem por padrão; libere a outros cargos em Cargos e Permissões. Desligado só pode ser consultado (a demissão é tratada em Demissões).
 
+## Finanças (Dashboard)
+Registre cada verba/compra uma vez, com comprador (nick Habbo), motivo, data, valor em reais e câmbios comprados ou depositados no baú. O painel compara períodos, mostra totais gerais e por comprador, aceita limites mensais opcionais por motivo e permite exportar CSV. Correções e cancelamentos exigem justificativa e ficam auditados. Não é necessário lançar pagamentos por membro: o baú controla o saldo e faz a distribuição automática. A permissão **"Dashboard: financeiro"** pode ser concedida por cargo em Cargos e Permissões. A conexão opcional com uma programação do Habbo depende da definição da API que ela disponibilizar.
+
 ## Imagens nos textos
 Em documentos, scripts e publicações, clique numa imagem dentro do editor para colocá-la ao lado do texto (esquerda ou direita), centralizar ou mudar o tamanho.
 
 ## Atualizando um banco já criado
-Rode, nesta ordem, as migrações pendentes: `migration-002-completa.sql`, `migration-003-aulas-por-divisao.sql`, `migration-004-categorias-favicon-membros.sql` e `migration-005-retencao-ips.sql`. As migrações 002–005 podem ser repetidas sem estragar os dados.
+Rode, nesta ordem, as migrações pendentes: `migration-002-completa.sql`, `migration-003-aulas-por-divisao.sql`, `migration-004-categorias-favicon-membros.sql`, `migration-005-retencao-ips.sql`, `migration-006-finances.sql`, `migration-007-finance-expenses.sql` e `migration-008-finance-insights.sql`. As migrações 002–008 podem ser repetidas sem estragar os dados.
 
 ## IPs e retenção
 Os logs de login (`access_logs`) e o último IP de login ficam limitados aos últimos 90 dias; a API faz a limpeza ao iniciar e diariamente. O `audit_log` não é apagado automaticamente. Alertas de IP compartilhado comparam logins bem-sucedidos nos últimos 30 dias e são apenas indícios, não prova de contas da mesma pessoa. Status de VPN/proxy sem consulta concluída é exibido como "Não verificado".

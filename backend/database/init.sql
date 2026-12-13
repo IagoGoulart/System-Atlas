@@ -131,6 +131,39 @@ create index audit_log_idx on audit_log(created_at desc);
 create function audit_no_update() returns trigger language plpgsql as $$ begin raise exception 'O log de auditoria não pode ser alterado.'; end $$;
 create trigger audit_no_update before update on audit_log for each row execute function audit_no_update();
 
+create table finance_expenses (
+  id bigint generated always as identity primary key,
+  occurred_on date not null default current_date,
+  category text not null check (category in ('pagamentos','eventos','premiacoes','mobis','outros')),
+  buyer_nick text,
+  cash_cents bigint not null default 0 check (cash_cents>=0),
+  coins integer not null default 0 check (coins>=0),
+  note text not null default '',
+  created_by int references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  legacy_entry_id bigint unique,
+  cancelled_at timestamptz,
+  cancelled_by int references users(id) on delete set null,
+  cancel_reason text,
+  constraint finance_expenses_cancellation_check check (
+    (cancelled_at is null and cancelled_by is null and cancel_reason is null)
+    or (cancelled_at is not null and cancel_reason is not null and length(trim(cancel_reason))>=3)
+  ),
+  constraint finance_expenses_amount_check check (cash_cents>0 or coins>0)
+);
+create index finance_expenses_occurred_on_idx on finance_expenses(occurred_on desc, id desc);
+create index finance_expenses_category_occurred_on_idx on finance_expenses(category, occurred_on desc, id desc);
+create index finance_expenses_buyer_date_idx on finance_expenses(lower(buyer_nick), occurred_on desc, id desc) where buyer_nick is not null;
+
+create table finance_budgets (
+  category text primary key check (category in ('pagamentos','eventos','premiacoes','mobis','outros')),
+  cash_limit_cents bigint not null default 0 check (cash_limit_cents>=0),
+  coin_limit integer not null default 0 check (coin_limit>=0),
+  updated_by int references users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  constraint finance_budgets_limit_check check (cash_limit_cents>0 or coin_limit>0)
+);
+
 create table settings (key text primary key, value jsonb not null);
 
 -- ===== Dados iniciais =====
@@ -143,7 +176,7 @@ insert into permissions(key,label) values
  ('portal.view','Acessar o portal'),('operations.view','Ver listagens de operações'),('hr.operations','Promover, rebaixar, advertir, contratar e registrar vendas'),
  ('hr.dismiss','Demitir e usar a lista negra'),('documents.manage','Criar e editar documentos'),('scripts.view','Ver scripts'),('scripts.manage','Criar, editar e excluir scripts'),('lessons.register','Registrar aulas'),('admin.lessons','Dashboard: aulas'),('division.members','Gerenciar os membros da própria divisão'),('publications.manage','Criar e editar publicações'),
  ('divisions.manage','Gerenciar divisões'),('admin.dashboard','Dashboard: visão geral'),('admin.requests','Dashboard: solicitações'),('admin.security','Dashboard: segurança'),
- ('admin.members','Dashboard: membros'),('admin.ranks','Dashboard: hierarquia e patentes'),('admin.roles','Dashboard: cargos e permissões'),('admin.audit','Dashboard: log de auditoria'),('admin.settings','Dashboard: configurações');
+ ('admin.members','Dashboard: membros'),('admin.ranks','Dashboard: hierarquia e patentes'),('admin.roles','Dashboard: cargos e permissões'),('admin.audit','Dashboard: log de auditoria'),('admin.settings','Dashboard: configurações'),('admin.finance','Dashboard: financeiro');
 insert into roles(name,is_super) values ('Administração Máxima',true),('Recursos Humanos',false),('Corregedoria',false),('Marketing',false);
 insert into role_permissions select r.id,p from roles r, unnest(array['portal.view','operations.view','hr.operations','admin.dashboard','admin.requests','documents.manage']) p where r.name='Recursos Humanos';
 insert into role_permissions select r.id,p from roles r, unnest(array['portal.view','operations.view','hr.operations','admin.dashboard','admin.security','admin.audit']) p where r.name='Corregedoria';

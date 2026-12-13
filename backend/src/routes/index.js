@@ -4,6 +4,7 @@ import * as auth from '../controllers/auth.controller.js'; import * as users fro
 import * as ops from '../controllers/operations.controller.js'; import * as reqs from '../controllers/requests.controller.js'; import * as c from '../controllers/content.controller.js'; import * as notif from '../controllers/notifications.controller.js'
 import * as sec from '../controllers/security.controller.js'; import * as roles from '../controllers/roles.controller.js'; import * as aud from '../controllers/audit.controller.js'; import * as set from '../controllers/settings.controller.js'
 import * as members from '../controllers/members.controller.js'; import * as ls from '../controllers/lessons.controller.js'; import * as leaves from '../controllers/leaves.controller.js'; import { stats } from '../controllers/stats.controller.js'; import { upload } from '../controllers/uploads.controller.js'
+import * as finance from '../controllers/finance.controller.js'
 const r = Router(); const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } })
 // ===== Públicas (com limite de tentativas) =====
 r.post('/auth/register', authLimiter, auth.register); r.post('/auth/verify-habbo', authLimiter, auth.verify); r.post('/auth/login', loginLimiter, authLimiter, auth.login)
@@ -33,5 +34,9 @@ r.get('/roles', requireSuper, roles.list); r.get('/roles/permissions', requireSu
 r.get('/audit', P('admin.audit'), aud.list); r.delete('/audit/:id', requireSuper, aud.remove)
 r.get('/settings', P('admin.settings'), set.read); r.put('/settings', P('admin.settings'), set.update)
 r.get('/admin/stats', P('admin.dashboard'), stats)
+r.get('/finance/summary', P('admin.finance'), finance.summary); r.get('/finance/expenses/export', P('admin.finance'), finance.exportExpenses)
+r.get('/finance/expenses', P('admin.finance'), finance.expenses); r.post('/finance/expenses', P('admin.finance'), finance.createExpense)
+r.put('/finance/expenses/:id', P('admin.finance'), finance.updateExpense); r.post('/finance/expenses/:id/cancel', P('admin.finance'), finance.cancelExpense)
+r.put('/finance/budgets', P('admin.finance'), finance.updateBudgets)
 r.post('/uploads', P('publications.manage', 'documents.manage', 'scripts.manage', 'divisions.manage', 'admin.settings'), up.single('file'), upload)
 export default r

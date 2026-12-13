@@ -84,6 +84,33 @@ export const authService = {
     }),
 };
 
+export async function downloadFile(path, filename) {
+  let res;
+
+  try {
+    res = await fetch(`${API_URL}/api${path}`, { credentials: 'include' });
+  } catch {
+    throw new ApiError('Sem conexão com o servidor. Tente de novo.', 0);
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) {
+      window.dispatchEvent(new Event('atlas:unauthorized'));
+    }
+    throw new ApiError(data?.message || 'Não foi possível baixar o arquivo.', res.status, data?.code);
+  }
+
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // Envia uma imagem para o servidor e devolve o endereço salvo.
 export async function uploadImage(file) {
   const fd = new FormData();
