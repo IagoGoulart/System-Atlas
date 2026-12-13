@@ -9,6 +9,7 @@ import {
   AlignCenter,
   AlignRight,
   Maximize2,
+  Palette,
 } from "lucide-react";
 import { uploadImage } from "../services/api.js";
 import { useToast } from "./ui/index.js";
@@ -44,6 +45,28 @@ export default function RichEditor({
   const cmd = (name, arg) => {
     ed.current.focus();
     document.execCommand(name, false, arg);
+    emit();
+  };
+  const saveSelection = () => {
+    const selection = window.getSelection();
+    saved.current =
+      selection?.rangeCount && ed.current.contains(selection.anchorNode)
+        ? selection.getRangeAt(0).cloneRange()
+        : null;
+  };
+  const applyColor = (e) => {
+    const selection = window.getSelection();
+    ed.current.focus();
+    if (
+      saved.current &&
+      ed.current.contains(saved.current.commonAncestorContainer)
+    ) {
+      selection.removeAllRanges();
+      selection.addRange(saved.current);
+    }
+    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("foreColor", false, e.target.value);
+    document.execCommand("styleWithCSS", false, false);
     emit();
   };
   const link = () => {
@@ -114,6 +137,19 @@ export default function RichEditor({
         />
         <B icon={List} l="Lista" onClick={() => cmd("insertUnorderedList")} />
         <B icon={Link2} l="Link" onClick={link} />
+        <label
+          className="btn btn-ghost btn-sm editor-color"
+          title="Cor do texto"
+          onMouseDown={saveSelection}
+        >
+          <Palette size={16} strokeWidth={1.75} />
+          <input
+            type="color"
+            aria-label="Cor do texto"
+            defaultValue="#000000"
+            onChange={applyColor}
+          />
+        </label>
         <B icon={ImagePlus} l="Inserir imagem" text="Imagem" onClick={pick} />
         <B
           icon={AlignLeft}
