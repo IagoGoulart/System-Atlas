@@ -1,5 +1,5 @@
-import { Routes, Route } from 'react-router-dom'
-import AuthLayout from './layouts/AuthLayout.jsx'; import PortalLayout from './layouts/PortalLayout.jsx'; import AdminLayout from './layouts/AdminLayout.jsx'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import AuthLayout from './layouts/AuthLayout.jsx'; import PortalLayout from './layouts/PortalLayout.jsx'; import AdminLayout from './layouts/AdminLayout.jsx'; import FinanceLayout from './layouts/FinanceLayout.jsx'
 import Login from './pages/auth/Login.jsx'; import Register from './pages/auth/Register.jsx'; import RegisterVerify from './pages/auth/RegisterVerify.jsx'; import ForgotPassword from './pages/auth/ForgotPassword.jsx'; import Pending from './pages/auth/Pending.jsx'
 import Home from './pages/portal/Home.jsx'; import Publication from './pages/portal/Publication.jsx'; import PublicationEditor from './pages/portal/PublicationEditor.jsx'; import Documents from './pages/portal/Documents.jsx'; import Scripts from './pages/portal/Scripts.jsx'
 import ContentView from './pages/portal/ContentView.jsx'; import ContentEditor from './pages/portal/ContentEditor.jsx'; import Divisions from './pages/portal/Divisions.jsx'; import DivisionView from './pages/portal/DivisionView.jsx'
@@ -18,7 +18,10 @@ export default function App() {
       {Object.keys(OPS).flatMap(k => [<Route key={k} path={k} element={<Operations key={k} kind={k} />} />, <Route key={k + 'n'} path={`${k}/nova`} element={<NewOperation key={k + 'n'} kind={k} />} />])}<Route path="design-system" element={<DesignSystem />} /></Route>
     <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
       <Route index element={<RP perm="admin.dashboard"><Overview /></RP>} /><Route path="solicitacoes" element={<RP perm="admin.requests"><Requests /></RP>} /><Route path="membros" element={<RP perm="admin.members"><Members /></RP>} /><Route path="seguranca" element={<RP perm="admin.security"><Security /></RP>} /><Route path="hierarquia" element={<RP perm="admin.ranks"><Ranks /></RP>} /><Route path="aulas" element={<RP perm="admin.lessons"><LessonsAdmin /></RP>} />
-      <Route path="financas" element={<RP perm="admin.finance"><Finance /></RP>} />
+      <Route path="financas" element={<Navigate to="/financeiro" replace />} />
       <Route path="cargos" element={<RP perm="admin.roles"><Roles /></RP>} /><Route path="auditoria" element={<RP perm="admin.audit"><Audit /></RP>} /><Route path="configuracoes" element={<RP perm="admin.settings"><Settings /></RP>} /></Route>
+    <Route path="/financeiro" element={<RequireAuth><FinanceLayout /></RequireAuth>}>
+      <Route index element={<RP perm="admin.finance"><Finance /></RP>} />
+    </Route>
   </Routes></ToastProvider>)
 }
