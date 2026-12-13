@@ -7,11 +7,11 @@ export const portalNav = [
   { group:'MILITAR', items:[{ to:'/pesquisar', label:'Pesquisar Militar', icon:Search },{ to:'/militares', label:'Militares', icon:UserSearch },{ to:'/avais', label:'Avais e Trocas de Nick', icon:CalendarClock },{ to:'/aulas', label:'Aulas', icon:GraduationCap },
     { to:'/promocoes', label:'Promoções', icon:TrendingUp, perm:'operations.view' },{ to:'/rebaixamentos', label:'Rebaixamentos', icon:TrendingDown, perm:'operations.view' },{ to:'/advertencias', label:'Advertências', icon:AlertTriangle, perm:'operations.view' },
     { to:'/contratos', label:'Contratos', icon:FileSignature, perm:'operations.view' },{ to:'/demissoes', label:'Demissões', icon:UserX, perm:'operations.view' },{ to:'/lista-negra', label:'Lista Negra', icon:Ban, perm:'operations.view' },{ to:'/vendas-cargos', label:'Vendas de Cargos', icon:Tag, perm:'operations.view' }] },
-  { group:'ADMINISTRAÇÃO', items:[{ to:'/admin', label:'Dashboard', icon:LayoutDashboard, perm:'admin.dashboard', ext:true }] },
-  { group:'FINANCEIRO', items:[{ to:'/financeiro', label:'Finanças', icon:Coins, perm:'admin.finance' }] },
+  { group:'ADMINISTRAÇÃO', items:[{ to:'/admin', label:'Dashboard', icon:LayoutDashboard, perm:'admin.dashboard', ext:true },{ to:'/financeiro', label:'Finanças', icon:Coins, perm:'admin.finance', ext:true }] },
 ]
 export const adminNav = [
   { to:'/admin', label:'Visão Geral', icon:Gauge, perm:'admin.dashboard' },
+  { to:'/financeiro', label:'Finanças', icon:Coins, perm:'admin.finance' },
   { to:'/admin/solicitacoes', label:'Solicitações Pendentes', icon:Inbox, perm:'admin.requests', count:7 },
   { to:'/admin/membros', label:'Membros', icon:UserCog, perm:'admin.members' },
   { to:'/admin/seguranca', label:'Segurança & Monitoramento', icon:ShieldAlert, perm:'admin.security' },

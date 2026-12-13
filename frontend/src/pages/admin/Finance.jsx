@@ -44,7 +44,7 @@ function localDate(value) {
 function periodLabel(value, groupBy) {
   const date = localDate(value)
   if (groupBy === 'month') return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
 const periodDescription = {
@@ -177,9 +177,9 @@ export default function Finance() {
 
         <div className="grid2 finance-charts">
           <section className="card"><h2>Gastos em reais</h2><p className="meta finance-chart-desc">{periodDescription[groupBy]}</p>
-            <BarChart labels={summary.periods.map(item => periodLabel(item.period, groupBy))} values={summary.periods.map(item => Number(item.cashCents) / 100)} unit="R$" /></section>
+            <BarChart labels={summary.periods.map(item => periodLabel(item.period, groupBy))} values={summary.periods.map(item => Number(item.cashCents) / 100)} unit="R$" maxAxisLabels={7} emptyText="Sem gastos neste período." /></section>
           <section className="card"><h2>Câmbios depositados</h2><p className="meta finance-chart-desc">{periodDescription[groupBy]}</p>
-            <BarChart labels={summary.periods.map(item => periodLabel(item.period, groupBy))} values={summary.periods.map(item => Number(item.coins))} color="var(--secondary)" unit="câmbios" /></section>
+            <BarChart labels={summary.periods.map(item => periodLabel(item.period, groupBy))} values={summary.periods.map(item => Number(item.coins))} color="var(--secondary)" unit="câmbios" maxAxisLabels={7} emptyText="Sem câmbios neste período." /></section>
         </div>
 
         <section className="card finance-categories">

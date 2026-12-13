@@ -9,11 +9,16 @@ export function AreaChart({ labels, values, h = 180, unit = '' }) {
     {values.map((v, i) => <g key={i} tabIndex={0} role="img" aria-label={`${labels[i]}: ${v} ${unit}`} onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)} onFocus={() => setHi(i)} onBlur={() => setHi(null)}><circle cx={x(i)} cy={y(v)} r={hi === i ? 6 : 3.5} style={{ fill: P }} /><circle cx={x(i)} cy={y(v)} r="14" fill="transparent" /></g>)}
     {labels.map((l, i) => <text key={l + i} x={x(i)} y={h - 6} textAnchor="middle" fontSize="11" fill="#6B7280">{l}</text>)}{hi !== null && <Tip x={x(hi)} y={y(values[hi])} text={`${labels[hi]}: ${values[hi]} ${unit}`.trim()} />}</svg>
 }
-export function BarChart({ labels, values, color = P, h = 180, onBar, unit = '' }) {
+export function BarChart({ labels, values, color = P, h = 180, onBar, unit = '', maxAxisLabels, emptyText }) {
   const [hi, setHi] = useState(null); const w = 420, p = 24, max = (Math.max(...values) || 1) * 1.2, bw = (w - 2 * p) / values.length
-  return <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Gráfico de barras"><line x1={p} x2={w - p} y1={h - p} y2={h - p} stroke="#E5E7EB" />{values.map((v, i) => { const bh = (v / max) * (h - 2 * p), cx = p + i * bw + bw / 2
+  const empty = values.length > 0 && values.every(value => Number(value) === 0)
+  const labelStep = maxAxisLabels ? Math.max(1, Math.ceil(labels.length / maxAxisLabels)) : 1
+  return <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={empty && emptyText ? emptyText : 'Gráfico de barras'}><line x1={p} x2={w - p} y1={h - p} y2={h - p} stroke="#E5E7EB" />
+    {empty && emptyText
+      ? <text x={w / 2} y={h / 2} textAnchor="middle" fontSize="12" fill="#6B7280">{emptyText}</text>
+      : values.map((v, i) => { const bh = (v / max) * (h - 2 * p), cx = p + i * bw + bw / 2
     return <g key={i} tabIndex={0} role={onBar ? 'button' : 'img'} aria-label={`${labels[i]}: ${v} ${unit}${onBar ? '. Abrir registros' : ''}`} style={{ cursor: onBar ? 'pointer' : 'default', outline: 'none' }} onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)} onFocus={() => setHi(i)} onBlur={() => setHi(null)} onClick={() => onBar && onBar(i)} onKeyDown={e => { if (onBar && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onBar(i) } }}>
-      <rect x={cx - bw / 2} y="0" width={bw} height={h - p} fill="transparent" /><rect x={cx - bw * .3} y={h - p - bh} width={bw * .6} height={bh} rx="4" style={{ fill: color }} opacity={hi === null || hi === i ? 1 : .55} /><text x={cx} y={h - p - bh - 4} textAnchor="middle" fontSize="11" fill="#374151">{v}</text><text x={cx} y={h - 6} textAnchor="middle" fontSize="11" fill="#6B7280">{labels[i]}</text></g> })}
+      <rect x={cx - bw / 2} y="0" width={bw} height={h - p} fill="transparent" /><rect x={cx - bw * .3} y={h - p - bh} width={bw * .6} height={bh} rx="4" style={{ fill: color }} opacity={hi === null || hi === i ? 1 : .55} />{(!maxAxisLabels || i % labelStep === 0 || i === labels.length - 1) && <text x={cx} y={h - p - bh - 4} textAnchor="middle" fontSize="11" fill="#374151">{v}</text>}{(i % labelStep === 0 || i === labels.length - 1) && <text x={cx} y={h - 6} textAnchor="middle" fontSize="11" fill="#6B7280">{labels[i]}</text>}</g> })}
     {hi !== null && <Tip x={p + hi * bw + bw / 2} y={h - p - (values[hi] / max) * (h - 2 * p) - 6} text={`${labels[hi]}: ${values[hi]} ${unit}`.trim()} />}</svg>
 }
 export function HBarChart({ rows, onRow, color = P }) { // rows: [rótulo, valor, chave]
