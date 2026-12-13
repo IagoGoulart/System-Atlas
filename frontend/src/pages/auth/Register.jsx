@@ -12,5 +12,5 @@ export default function Register() {
     {v.pw && <><div className="strength" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} style={i < score ? { background: colors[score] } : null} />)}</div><p className="meta" style={{ margin: '0 0 16px' }}>Força da senha: {labels[score]}</p></>}
     <Field id="pw2" label="Confirmar senha" icon={Lock} type="password" autoComplete="new-password" value={v.pw2} onChange={set('pw2')} error={err.pw2} />
     <Button type="submit" variant="primary" block loading={loading}>{loading ? 'Enviando' : 'Continuar'}</Button>
-    <p className="meta" style={{ textAlign: 'center', marginTop: 20, fontSize: 13 }}>Já tem acesso? <Link to="/login" className="link">Voltar ao login</Link></p></form>)
+    <p className="auth-switch meta">Já tem acesso? <Link to="/login" className="link">Voltar ao login</Link></p></form>)
 }

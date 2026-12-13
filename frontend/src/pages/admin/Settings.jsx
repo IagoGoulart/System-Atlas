@@ -1,17 +1,44 @@
-import { useState } from 'react'; import { Upload, Info, Save, Trash2, AlertCircle, RotateCcw } from 'lucide-react'; import { Button, Field, PageHeader, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'
+import { useRef, useState } from 'react'; import { Upload, Info, Save, Trash2, AlertCircle, RotateCcw, ImagePlus } from 'lucide-react'; import { Button, ConfirmModal, Field, PageHeader, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'
 import { useApi } from '../../hooks/useApi.js'; import { api, uploadImage } from '../../services/api.js'; import { useSettings } from '../../context/SettingsContext.jsx'; import { contrast, isHex, shade, tint } from '../../utils/color.js'
 const DEF_P = '#1E463A', DEF_S = '#2F6F5E'
 function ColorField({ id, label, value, onChange, children }) { return <div className="field"><label htmlFor={id}>{label}</label><div className="row"><input type="color" aria-label={`Escolher ${label}`} value={isHex(value) ? value : '#000000'} onChange={e => onChange(e.target.value.toUpperCase())} style={{ width: 44, height: 40, padding: 2, border: '1px solid var(--input)', borderRadius: 8, background: '#fff', cursor: 'pointer' }} />
   <div className="input" style={{ width: 130 }}><input id={id} value={value} maxLength={7} onChange={e => onChange(e.target.value.toUpperCase())} /></div></div>{children}</div> }
 export default function Settings() {
   const { data, loading, error, reload } = useApi('/settings')
-  return <><PageHeader title="Configurações gerais" desc="Nome, logotipo, favicon, cores e a imagem das telas de entrada." /><AsyncView loading={loading} error={error} reload={reload}>{data && <Form s={data} />}</AsyncView></>
+  return <><PageHeader title="Configurações gerais" desc="Identidade visual, telas de entrada e banners disponíveis nos perfis." /><AsyncView loading={loading} error={error} reload={reload}>{data && <Form s={data} />}</AsyncView></>
 }
 function Form({ s }) {
   const toast = useToast(); const app = useSettings(); const [v, setV] = useState({ systemName: s.systemName || '', institutionalText: s.institutionalText || '' }); const [logo, setLogo] = useState(s.logoUrl || null); const [bg, setBg] = useState(s.loginBgUrl || null); const [fav, setFav] = useState(s.faviconUrl || null)
   const [p, setP] = useState(s.primaryColor || DEF_P); const [sc, setSc] = useState(s.secondaryColor || DEF_S); const [err, setErr] = useState({}); const [busy, setBusy] = useState(false)
+  const [profileBanners, setProfileBanners] = useState(s.profileBanners || []); const [bannerName, setBannerName] = useState(''); const [bannerFile, setBannerFile] = useState(null); const [bannerBusy, setBannerBusy] = useState(false); const [bannerToRemove, setBannerToRemove] = useState(null); const bannerFileInput = useRef(null)
   const cp = isHex(p) ? contrast(p, '#FFFFFF') : 0, cs = isHex(sc) ? contrast(sc, '#FFFFFF') : 0
   const up = (set, key) => async f => { try { set(await uploadImage(f)) } catch (e) { toast(e.message, 'error') } }
+  const addBanner = async () => {
+    const name = bannerName.trim()
+    if (name.length < 2 || name.length > 40) { toast('Dê ao banner um nome entre 2 e 40 caracteres.', 'error'); return }
+    if (!bannerFile) { toast('Selecione uma imagem para o banner.', 'error'); return }
+    setBannerBusy(true)
+    try {
+      const imageUrl = await uploadImage(bannerFile)
+      const { banner } = await api('/settings/profile-banners', { method: 'POST', body: { name, imageUrl } })
+      setProfileBanners(current => [...current, banner])
+      setBannerName(''); setBannerFile(null)
+      if (bannerFileInput.current) bannerFileInput.current.value = ''
+      await app.reload()
+      toast('Banner adicionado à biblioteca.')
+    } catch (e) { toast(e.message, 'error') } finally { setBannerBusy(false) }
+  }
+  const removeBanner = async () => {
+    if (!bannerToRemove) return
+    setBannerBusy(true)
+    try {
+      await api(`/settings/profile-banners/${bannerToRemove.id}`, { method: 'DELETE' })
+      setProfileBanners(current => current.filter(banner => banner.id !== bannerToRemove.id))
+      setBannerToRemove(null)
+      await app.reload()
+      toast('Banner removido. Quem o utilizava voltou ao banner padrão.')
+    } catch (e) { toast(e.message, 'error') } finally { setBannerBusy(false) }
+  }
   const save = async () => { const e = {}; if (v.systemName.trim().length < 2) e.systemName = 'Informe o nome do System.'; if (!isHex(p)) e.p = 'Use uma cor no formato #RRGGBB.'; else if (cp < 3) e.p = 'Esta cor é clara demais: o texto branco dos botões ficaria ilegível. Escolha uma mais escura.'
     if (!isHex(sc)) e.s = 'Use uma cor no formato #RRGGBB.'; else if (cs < 1.5) e.s = 'Esta cor é clara demais e quase some em gráficos e bordas. Escolha uma mais escura.'; setErr(e); if (Object.keys(e).length) return
     setBusy(true); try { await api('/settings', { method: 'PUT', body: { systemName: v.systemName.trim(), institutionalText: v.institutionalText.trim(), logoUrl: logo, loginBgUrl: bg, faviconUrl: fav, primaryColor: p, secondaryColor: sc } }); await app.reload(); toast('Configurações salvas.') } catch (x) { toast(x.message, 'error') } finally { setBusy(false) } }
@@ -34,6 +61,25 @@ function Form({ s }) {
     <h2 style={{ fontSize: 16, margin: '16px 0 8px' }}>Imagem de fundo das telas de entrada</h2><p className="meta" style={{ marginTop: 0 }}>Aparece no painel colorido (com o texto institucional) do login, do cadastro e da recuperação de senha, com uma camada escura por cima para o texto continuar legível.</p>
     <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>{bg ? <img src={bg} alt="Fundo" style={{ width: 220, height: 124, objectFit: 'cover', borderRadius: 8 }} /> : <div className="iso" style={{ width: 220, borderRadius: 8 }}><span className="meta">Sem imagem</span></div>}
       <div className="stack" style={{ gap: 8 }}><label className="btn" style={{ cursor: 'pointer' }}><Upload size={16} strokeWidth={1.75} />{bg ? 'Trocar imagem' : 'Enviar imagem'}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; f && up(setBg)(f) }} /></label>{bg && <button className="btn btn-soft-red" onClick={() => setBg(null)}><Trash2 size={16} strokeWidth={1.75} />Remover</button>}</div></div>
+    <div className="profile-banner-admin">
+      <h2>Biblioteca de banners de perfil</h2>
+      <p className="meta">Adicione opções estilizadas para os militares escolherem. O banner padrão decorado continua disponível para todos.</p>
+      <div className="profile-banner-admin-add">
+        <Field id="profile-banner-name" label="Nome da opção" value={bannerName} maxLength={40} onChange={e => setBannerName(e.target.value)} hint="Visível na galeria de escolha do perfil." />
+        <div className="profile-banner-admin-controls">
+          <label className="btn" style={{ cursor: 'pointer' }}><Upload size={16} strokeWidth={1.75} />{bannerFile ? 'Trocar imagem' : 'Selecionar imagem'}<input ref={bannerFileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={e => setBannerFile(e.target.files[0] || null)} /></label>
+          <Button variant="primary" icon={ImagePlus} loading={bannerBusy} disabled={bannerBusy} onClick={addBanner}>Adicionar banner</Button>
+        </div>
+        <span className="hint">{bannerFile ? `Selecionado: ${bannerFile.name}` : 'PNG, JPG, GIF ou WEBP; até 3 MB. Recomendado: imagem horizontal com espaço limpo à esquerda para o nome e sem detalhes importantes à direita, onde fica o avatar.'}</span>
+      </div>
+      {profileBanners.length ? <div className="profile-banner-admin-grid">{profileBanners.map(banner => <article className="profile-banner-admin-card" key={banner.id}>
+        <img src={banner.imageUrl} alt={`Prévia do banner ${banner.name}`} />
+        <div className="profile-banner-admin-meta"><strong>{banner.name}</strong><button type="button" className="btn btn-ghost btn-sm" aria-label={`Remover banner ${banner.name}`} disabled={bannerBusy} onClick={() => setBannerToRemove(banner)}><Trash2 size={15} strokeWidth={1.75} />Remover</button></div>
+      </article>)}</div> : <div className="profile-banner-admin-empty">Ainda não há banners personalizados. Os militares verão o banner padrão decorado até você adicionar opções.</div>}
+      <ConfirmModal open={!!bannerToRemove} onClose={() => setBannerToRemove(null)} title="Remover banner da biblioteca?" confirmLabel="Remover banner" tone="danger" onConfirm={removeBanner}>
+        <p>Quem escolheu <strong>{bannerToRemove?.name}</strong> voltará ao banner padrão. Essa ação não remove a imagem da pasta de uploads.</p>
+      </ConfirmModal>
+    </div>
     <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}><Button variant="primary" icon={Save} loading={busy} onClick={save}>Salvar configurações</Button></div></section>
     <aside className="card note" style={{ display: 'flex', alignItems: 'flex-start' }}><Info size={20} strokeWidth={1.75} style={{ flexShrink: 0 }} /><div><strong>Como as cores funcionam</strong><p style={{ margin: '4px 0 0' }}>A cor principal e a secundária valem para todo o sistema e para quem entrar depois de você salvar. A tipografia e as cores de significado continuam padronizadas.</p></div></aside></div>)
 }

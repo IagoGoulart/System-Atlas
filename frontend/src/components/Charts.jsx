@@ -24,5 +24,5 @@ export function BarChart({ labels, values, color = P, h = 180, onBar, unit = '',
 export function HBarChart({ rows, onRow, color = P }) { // rows: [rótulo, valor, chave]
   const max = Math.max(1, ...rows.map(r => r[1]))
   return <div className="stack" style={{ gap: 6 }}>{rows.map(r => <div key={r[0]} className="hrow" role={onRow ? 'button' : undefined} tabIndex={onRow ? 0 : undefined} aria-label={`${r[0]}: ${r[1]}`} onClick={() => onRow && onRow(r)} onKeyDown={e => { if (onRow && e.key === 'Enter') onRow(r) }}>
-    <div className="row between meta"><span>{r[0]}</span><span>{r[1]}</span></div><div style={{ height: 8, background: '#F1F5F3', borderRadius: 4 }}><div style={{ width: `${r[1] / max * 100}%`, height: 8, background: color, borderRadius: 4 }} /></div></div>)}</div>
+    <div className="row between meta"><span>{r[0]}</span><span>{r[1]}</span></div><div style={{ height: 8, background: 'var(--panel)', borderRadius: 4 }}><div style={{ width: `${r[1] / max * 100}%`, height: 8, background: color, borderRadius: 4 }} /></div></div>)}</div>
 }

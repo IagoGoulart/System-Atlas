@@ -11,5 +11,5 @@ export default function ForgotPassword() {
     {step === 2 && <VerifyHabbo nick={nick.trim()} code={code} purpose="recuperacao" onVerified={r => { setToken(r.resetToken); setStep(3) }} />}
     {step === 3 && <form onSubmit={save} noValidate><Field id="npw" label="Nova senha" icon={Lock} type="password" autoComplete="new-password" autoFocus value={v.pw} onChange={e => setV({ ...v, pw: e.target.value })} error={err.pw} hint="Mínimo de 8 caracteres, com letras e números." />
       <Field id="npw2" label="Confirmar nova senha" icon={Lock} type="password" autoComplete="new-password" value={v.pw2} onChange={e => setV({ ...v, pw2: e.target.value })} error={err.pw2} /><Button type="submit" variant="primary" block loading={loading}>Salvar nova senha</Button></form>}
-    <p className="meta" style={{ textAlign: 'center', marginTop: 20, fontSize: 13 }}><Link to="/login" className="link">Voltar ao login</Link></p></>)
+    <p className="auth-switch meta"><Link to="/login" className="link">Voltar ao login</Link></p></>)
 }

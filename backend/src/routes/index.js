@@ -12,7 +12,7 @@ r.post('/auth/forgot', authLimiter, auth.forgot); r.post('/auth/reset', authLimi
 // ===== Daqui para baixo: exige login. Cada rota declara a permissão necessária. =====
 r.use(authenticate); const V = P('portal.view')
 r.get('/auth/me', auth.me)
-r.get('/users/search', V, users.search); r.get('/users', V, users.list); r.get('/users/:nick', V, users.profile)
+r.get('/users/search', V, users.search); r.get('/users', V, users.list); r.get('/users/:nick', V, users.profile); r.put('/users/me/profile-banner', V, users.setProfileBanner)
 r.put('/users/:id/divisions', P('divisions.manage'), users.setDivisions); r.put('/users/:id/roles', requireSuper, roles.setUserRoles)
 r.get('/rank-categories', P('admin.ranks'), ranks.catList); r.post('/rank-categories', P('admin.ranks'), ranks.catCreate); r.put('/rank-categories/:id', P('admin.ranks'), ranks.catUpdate); r.delete('/rank-categories/:id', P('admin.ranks'), ranks.catRemove)
 r.get('/ranks', V, ranks.list); r.post('/ranks', P('admin.ranks'), ranks.create); r.put('/ranks/order', P('admin.ranks'), ranks.reorder); r.put('/ranks/:id', P('admin.ranks'), ranks.update); r.delete('/ranks/:id', P('admin.ranks'), ranks.remove)
@@ -33,6 +33,7 @@ r.get('/members', P('admin.members'), members.list); r.get('/members/:id', P('ad
 r.get('/roles', requireSuper, roles.list); r.get('/roles/permissions', requireSuper, roles.catalog); r.post('/roles', requireSuper, roles.create); r.put('/roles/:id', requireSuper, roles.update); r.delete('/roles/:id', requireSuper, roles.remove)
 r.get('/audit', P('admin.audit'), aud.list); r.delete('/audit/:id', requireSuper, aud.remove)
 r.get('/settings', P('admin.settings'), set.read); r.put('/settings', P('admin.settings'), set.update)
+r.post('/settings/profile-banners', P('admin.settings'), set.addProfileBanner); r.delete('/settings/profile-banners/:id', P('admin.settings'), set.removeProfileBanner)
 r.get('/admin/stats', P('admin.dashboard'), stats)
 r.get('/finance/summary', P('admin.finance'), finance.summary); r.get('/finance/expenses/export', P('admin.finance'), finance.exportExpenses)
 r.get('/finance/expenses', P('admin.finance'), finance.expenses); r.post('/finance/expenses', P('admin.finance'), finance.createExpense)
