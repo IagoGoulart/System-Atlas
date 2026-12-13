@@ -3,6 +3,7 @@ import { Eye, FileText, Shield, ShieldCheck } from 'lucide-react'
 import Logo from '../components/Logo.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
+import { useTheme } from '../context/ThemeContext.jsx'
 
 const pillars = [
   [Shield, 'Gestão militar', 'Patentes, promoções e histórico em um só lugar.'],
@@ -12,9 +13,11 @@ const pillars = [
 
 export default function AuthLayout() {
   const settings = useSettings()
+  const { theme } = useTheme()
+  const overlay = theme === 'dark' ? '#171A22' : 'var(--primary)'
   const background = settings.loginBgUrl
     ? {
-        backgroundImage: `linear-gradient(color-mix(in srgb, var(--primary) 82%, transparent), color-mix(in srgb, var(--primary) 94%, transparent)), url(${settings.loginBgUrl})`,
+        backgroundImage: `linear-gradient(color-mix(in srgb, ${overlay} 82%, transparent), color-mix(in srgb, ${overlay} 94%, transparent)), url(${settings.loginBgUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }

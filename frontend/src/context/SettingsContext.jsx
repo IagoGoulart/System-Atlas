@@ -11,7 +11,7 @@ export function SettingsProvider({ children }) {
   // Favicon (ícone da aba): o enviado em Configurações; sem ele, o brasão; sem brasão, a letra do nome.
   useEffect(() => { let el = document.querySelector('link[rel~="icon"]'); if (!el) { el = document.createElement('link'); el.rel = 'icon'; document.head.appendChild(el) }
     const src = s.faviconUrl || s.logoUrl; if (src) { el.removeAttribute('type'); el.href = src } else { el.type = 'image/svg+xml'; el.href = letterIcon(s.systemName, s.primaryColor) } }, [s.faviconUrl, s.logoUrl, s.systemName, s.primaryColor])
-  useEffect(() => { const st = document.documentElement.style; if (isHex(s.primaryColor)) { st.setProperty('--primary', s.primaryColor); st.setProperty('--primary-hover', shade(s.primaryColor, -0.25)); st.setProperty('--tint', theme === 'dark' ? `color-mix(in srgb, ${s.primaryColor} 24%, var(--surface))` : tint(s.primaryColor, 0.92)) }
-    if (isHex(s.secondaryColor)) { st.setProperty('--secondary', s.secondaryColor); st.setProperty('--secondary-tint', theme === 'dark' ? `color-mix(in srgb, ${s.secondaryColor} 22%, var(--surface))` : tint(s.secondaryColor, 0.9)) } }, [s.primaryColor, s.secondaryColor, theme])
+  useEffect(() => { const st = document.documentElement.style; if (isHex(s.primaryColor)) { st.setProperty('--primary', s.primaryColor); st.setProperty('--primary-hover', shade(s.primaryColor, -0.25)); st.setProperty('--tint', theme === 'dark' ? 'color-mix(in srgb, #9AA7BA 12%, var(--surface))' : tint(s.primaryColor, 0.92)) }
+    if (isHex(s.secondaryColor)) { st.setProperty('--secondary', s.secondaryColor); st.setProperty('--secondary-tint', theme === 'dark' ? 'color-mix(in srgb, #9AA7BA 10%, var(--surface))' : tint(s.secondaryColor, 0.9)) } }, [s.primaryColor, s.secondaryColor, theme])
   return <Ctx.Provider value={{ ...s, reload }}>{children}</Ctx.Provider>
 }

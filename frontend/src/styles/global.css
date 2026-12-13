@@ -316,8 +316,10 @@ background-image:linear-gradient(135deg,rgba(255,255,255,.05) 25%,transparent 25
   .profile-hero-bottom .hab{font-size:11px}
 }
 /* ===== Tema escuro ===== */
-html[data-theme='dark']{color-scheme:dark;--bg:#0D1411;--surface:#151E19;--border:#2B3A32;--input:#405148;--panel:#1B2922;--text:#EAF2ED;--muted:#A8B6AD;--green:#4ADE80;--green-bg:#12321F;--amber:#FBBF24;--amber-bg:#352B14;--orange:#FB923C;--orange-bg:#392315;--red:#F87171;--red-bg:#3A1D20;--blue:#60A5FA;--blue-bg:#1B2A43;--secondary-tint:#1C3027}
+html[data-theme='dark']{color-scheme:dark;--bg:#0B0D12;--surface:#14171E;--border:#292E38;--input:#444B58;--panel:#1C212B;--text:#EEF1F5;--muted:#A5ACB8;--green:#4ADE80;--green-bg:#12321F;--amber:#FBBF24;--amber-bg:#352B14;--orange:#FB923C;--orange-bg:#392315;--red:#F87171;--red-bg:#3A1D20;--blue:#60A5FA;--blue-bg:#1B2A43;--secondary-tint:#232936}
 html[data-theme='dark'] body{background:var(--bg);color:var(--text)}
+html[data-theme='dark'] :focus-visible{outline-color:#B8C7D9}
+html[data-theme='dark'] .link,html[data-theme='dark'] .prose a,html[data-theme='dark'] .crumb a:hover{color:#B8C7D9}
 html[data-theme='dark'] .btn{background:var(--surface);border-color:var(--border);color:var(--text)}
 html[data-theme='dark'] .btn.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
 html[data-theme='dark'] .btn.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
@@ -328,7 +330,7 @@ html[data-theme='dark'] .btn.btn-ghost:hover{background:var(--panel)}
 html[data-theme='dark'] .input,html[data-theme='dark'] .textarea{background:var(--surface);border-color:var(--input);color:var(--text)}
 html[data-theme='dark'] .input input,html[data-theme='dark'] .textarea,html[data-theme='dark'] .select select{color:var(--text)}
 html[data-theme='dark'] .side:not(.admin),html[data-theme='dark'] .topbar,html[data-theme='dark'] .admin-top{background:var(--surface);border-color:var(--border)}
-html[data-theme='dark'] .side.admin{background:#101915}
+html[data-theme='dark'] .side.admin{background:#11141B}
 html[data-theme='dark'] .nav{color:var(--text)}
 html[data-theme='dark'] .nav:hover,html[data-theme='dark'] .role-btn:hover{background:var(--panel)}
 html[data-theme='dark'] .nav.active,html[data-theme='dark'] .role-btn.on{background:var(--tint);color:var(--text)}
@@ -343,7 +345,8 @@ html[data-theme='dark'] .pg.on{background:var(--primary);border-color:var(--prim
 html[data-theme='dark'] .list-item.qa{background:var(--surface)!important;color:var(--text)}
 html[data-theme='dark'] .rank-row,html[data-theme='dark'] .role-btn{background-color:var(--surface);color:var(--text)}
 html[data-theme='dark'] .op-comment,html[data-theme='dark'] .instr{background:var(--panel);color:var(--text)}
-html[data-theme='dark'] .auth-right{background:linear-gradient(145deg,#101713 15%,#0D1411 100%)}
+html[data-theme='dark'] .auth-left{background-color:#151922}
+html[data-theme='dark'] .auth-right{background:linear-gradient(145deg,#14171E 15%,#0B0D12 100%)}
 html[data-theme='dark'] .auth-form{background:var(--surface);border-color:var(--border);box-shadow:0 24px 64px rgba(0,0,0,.28),0 3px 10px rgba(0,0,0,.16)}
 html[data-theme='dark'] .auth .field label{color:var(--text)}
 html[data-theme='dark'] .auth-foot{color:var(--muted)}
@@ -359,6 +362,8 @@ html[data-theme='dark'] .editor-color-swatch{border-color:rgba(255,255,255,.28)}
 html[data-theme='dark'] .auth .auth-secure-label{color:#E6F3ED}
 html[data-theme='dark'] .profile-hero .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
 html[data-theme='dark'] .side.admin .admin-side-brand .theme-toggle{background:rgba(255,255,255,.08);color:#fff}
+html[data-theme='dark'] .profile-hero{background:linear-gradient(112deg,#171B24,#252B36);border-color:#343B48}
+html[data-theme='dark'] .profile-banner-default-preview{background:radial-gradient(circle at 82% 18%,rgba(255,255,255,.16),transparent 30%),linear-gradient(112deg,#171B24,#252B36)}
 @media(max-width:600px){html[data-theme='dark'] .admin-top{background:var(--surface)}}
 .profile-banner-help{margin:0 0 14px;line-height:1.55}
 .profile-banner-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
