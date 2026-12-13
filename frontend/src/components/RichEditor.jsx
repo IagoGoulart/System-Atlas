@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Bold,
   Heading2,
@@ -27,6 +27,17 @@ const B = ({ icon: I, l, onClick, text, disabled }) => (
     {text}
   </button>
 );
+const textColors = [
+  { label: "Padrão", value: "#111827" },
+  { label: "Vermelho", value: "#b91c1c" },
+  { label: "Laranja", value: "#c2410c" },
+  { label: "Âmbar", value: "#a16207" },
+  { label: "Verde", value: "#15803d" },
+  { label: "Turquesa", value: "#0f766e" },
+  { label: "Azul", value: "#1d4ed8" },
+  { label: "Roxo", value: "#6d28d9" },
+  { label: "Rosa", value: "#be185d" },
+];
 // Editor de texto: negrito, título, lista, link e imagem. Clique numa imagem para colocá-la ao lado do texto (esquerda/direita), centralizar ou mudar o tamanho.
 export default function RichEditor({
   label = "Conteúdo",
@@ -36,11 +47,39 @@ export default function RichEditor({
   const ed = useRef(null),
     file = useRef(null),
     saved = useRef(null),
+    colorSelection = useRef(null),
+    colorWrap = useRef(null),
+    colorButton = useRef(null),
     toast = useToast();
+  const colorMenuId = useId();
+  const customColorInputId = `${colorMenuId}-custom`;
   const [img, setImg] = useState(null);
+  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [hasTextSelection, setHasTextSelection] = useState(false);
+  const [activeColor, setActiveColor] = useState("#111827");
+  const [customColor, setCustomColor] = useState("#1d4ed8");
+  const [colorStatus, setColorStatus] = useState("");
   useEffect(() => {
     ed.current.innerHTML = value;
   }, []); // só no início; a página só monta o editor depois de carregar o texto
+  useEffect(() => {
+    if (!colorMenuOpen) return;
+    const closeOutside = (event) => {
+      if (!colorWrap.current.contains(event.target)) setColorMenuOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        setColorMenuOpen(false);
+        colorButton.current.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [colorMenuOpen]);
   const emit = () => onChange && onChange(ed.current.innerHTML);
   const cmd = (name, arg) => {
     ed.current.focus();
@@ -54,20 +93,59 @@ export default function RichEditor({
         ? selection.getRangeAt(0).cloneRange()
         : null;
   };
-  const applyColor = (e) => {
+  const rememberColorSelection = () => {
     const selection = window.getSelection();
-    ed.current.focus();
-    if (
-      saved.current &&
-      ed.current.contains(saved.current.commonAncestorContainer)
-    ) {
-      selection.removeAllRanges();
-      selection.addRange(saved.current);
+    const range =
+      selection?.rangeCount &&
+      !selection.isCollapsed &&
+      ed.current.contains(selection.anchorNode) &&
+      ed.current.contains(selection.focusNode)
+        ? selection.getRangeAt(0)
+        : null;
+    if (range) colorSelection.current = range.cloneRange();
+    else if (!colorMenuOpen) colorSelection.current = null;
+    setHasTextSelection(Boolean(colorSelection.current));
+  };
+  const captureColorSelection = (e) => {
+    rememberColorSelection();
+    e.preventDefault();
+  };
+  const applyColor = (color, colorLabel = "personalizada") => {
+    const range = colorSelection.current;
+    if (!range || !ed.current.contains(range.commonAncestorContainer)) {
+      setColorStatus("Selecione um trecho no editor antes de aplicar a cor.");
+      return;
     }
+    const selection = window.getSelection();
+    if (!selection) {
+      setColorStatus("Não foi possível acessar a seleção do texto.");
+      return;
+    }
+    ed.current.focus();
+    selection.removeAllRanges();
+    selection.addRange(range);
     document.execCommand("styleWithCSS", false, true);
-    document.execCommand("foreColor", false, e.target.value);
-    document.execCommand("styleWithCSS", false, false);
+    let applied = false;
+    try {
+      applied = document.execCommand("foreColor", false, color);
+    } finally {
+      document.execCommand("styleWithCSS", false, false);
+    }
+    if (!applied) {
+      setColorStatus(
+        "Não foi possível aplicar a cor. Tente selecionar o texto novamente.",
+      );
+      return;
+    }
     emit();
+    selection.collapseToEnd();
+    colorSelection.current = null;
+    setActiveColor(color);
+    setColorMenuOpen(false);
+    setHasTextSelection(false);
+    setColorStatus(
+      `Cor ${colorLabel.toLowerCase()} aplicada ao trecho selecionado.`,
+    );
   };
   const link = () => {
     const url = window.prompt("Endereço do link (começando com https://)");
@@ -137,19 +215,79 @@ export default function RichEditor({
         />
         <B icon={List} l="Lista" onClick={() => cmd("insertUnorderedList")} />
         <B icon={Link2} l="Link" onClick={link} />
-        <label
-          className="btn btn-ghost btn-sm editor-color"
-          title="Cor do texto"
-          onMouseDown={saveSelection}
-        >
-          <Palette size={16} strokeWidth={1.75} />
-          <input
-            type="color"
+        <div className="editor-color-wrap" ref={colorWrap}>
+          <button
+            ref={colorButton}
+            type="button"
+            className="btn btn-ghost btn-sm editor-color"
             aria-label="Cor do texto"
-            defaultValue="#000000"
-            onChange={applyColor}
-          />
-        </label>
+            aria-expanded={colorMenuOpen}
+            aria-controls={colorMenuId}
+            onMouseDown={captureColorSelection}
+            onClick={() => setColorMenuOpen((open) => !open)}
+          >
+            <Palette size={16} strokeWidth={1.75} />
+            <span>Cor</span>
+            <span
+              className="editor-color-preview"
+              style={{ backgroundColor: activeColor }}
+              aria-hidden="true"
+            />
+          </button>
+          {colorMenuOpen && (
+            <div
+              className="editor-color-popover"
+              id={colorMenuId}
+              role="group"
+              aria-label="Cores do texto"
+            >
+              <span className="editor-color-title">Cor do texto</span>
+              {hasTextSelection ? (
+                <>
+                  <div className="editor-color-swatches">
+                    {textColors.map(({ label: colorLabel, value }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className="editor-color-swatch"
+                        style={{ backgroundColor: value }}
+                        aria-label={colorLabel}
+                        aria-pressed={activeColor === value}
+                        title={colorLabel}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyColor(value, colorLabel)}
+                      />
+                    ))}
+                  </div>
+                  <label
+                    className="editor-custom-label"
+                    htmlFor={customColorInputId}
+                  >
+                    Cor personalizada
+                    <input
+                      id={customColorInputId}
+                      type="color"
+                      value={customColor}
+                      onChange={(e) => setCustomColor(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyColor(customColor)}
+                  >
+                    Aplicar cor
+                  </button>
+                </>
+              ) : (
+                <p className="editor-color-hint">
+                  Selecione um trecho no editor para habilitar as cores.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
         <B icon={ImagePlus} l="Inserir imagem" text="Imagem" onClick={pick} />
         <B
           icon={AlignLeft}
@@ -192,10 +330,15 @@ export default function RichEditor({
         aria-label={label}
         onInput={emit}
         onClick={click}
+        onMouseUp={rememberColorSelection}
+        onKeyUp={rememberColorSelection}
       />
       <span className="hint">
         Dica: clique em uma imagem para colocá-la ao lado do texto ou mudar o
         tamanho.
+      </span>
+      <span className="sr-only" aria-live="polite">
+        {colorStatus}
       </span>
     </div>
   );
