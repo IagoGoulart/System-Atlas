@@ -1,0 +1,14 @@
+import { useState } from 'react'; import { useParams, useNavigate, Link } from 'react-router-dom'; import { Pencil, Trash2, Info } from 'lucide-react'
+import { Badge, Breadcrumb, ConfirmModal, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { useApi } from '../../hooks/useApi.js'; import { api } from '../../services/api.js'; import { useAuth } from '../../context/AuthContext.jsx'; import { fmtDate } from '../../utils/format.js'
+// Leitura de documento ou script (path = 'documents' | 'scripts'). Mesmo visual para os dois.
+export default function ContentView({ path }) {
+  const { id } = useParams(); const nav = useNavigate(); const toast = useToast(); const { user } = useAuth(); const [del, setDel] = useState(false); const doc = path === 'documents'
+  const { data: d, loading, error, reload } = useApi(`/${path}/${id}`); const base = doc ? '/documentos' : '/scripts'; const can = user.permissions.includes(doc ? 'documents.manage' : 'scripts.manage')
+  const remove = async () => { try { await api(`/${path}/${id}`, { method: 'DELETE' }); toast(doc ? 'Documento excluído.' : 'Script excluído.'); nav(base) } catch (e) { toast(e.message, 'error'); setDel(false) } }
+  return (<AsyncView loading={loading} error={error} reload={reload}>{d && <><Breadcrumb items={[[doc ? 'Documentos' : 'Scripts', base], [d.title]]} />
+    <div className="page-head"><div className="row" style={{ alignItems: 'flex-start', gap: 16 }}>{d.image && <img className="thumb" src={d.image} alt="" style={{ width: 88, height: 88 }} />}<div><h1>{d.title}</h1><div className="row" style={{ marginTop: 8 }}><Badge tone="blue">{doc ? d.category : (d.lesson || 'Sem aula')}</Badge>{doc ? <span className="meta">{fmtDate(d.date)} por {d.by}</span> : <span className="meta">Selecione o trecho que quiser e copie com Ctrl+C.</span>}</div></div></div>
+      {can && <div className="row"><Link className="btn" to={`${base}/${d.id}/editar`}><Pencil size={16} strokeWidth={1.75} />Editar</Link><button className="btn btn-soft-red" onClick={() => setDel(true)}><Trash2 size={16} strokeWidth={1.75} />Excluir</button></div>}</div>
+    <div className={doc ? '' : 'layout2'}><div className="card prose" dangerouslySetInnerHTML={{ __html: d.body }} />
+      {!doc && <aside className="card note" style={{ display: 'flex', alignItems: 'flex-start' }}><Info size={20} strokeWidth={1.75} style={{ flexShrink: 0 }} /><div><strong>O System não avalia aulas</strong><p style={{ margin: '4px 0 0' }}>Os scripts são apenas um apoio. A avaliação das aulas é feita pela liderança, fora do System.</p></div></aside>}</div>
+    <ConfirmModal open={del} onClose={() => setDel(false)} tone="danger" title={doc ? 'Excluir documento' : 'Excluir script'} confirmLabel="Excluir" onConfirm={remove}><p style={{ margin: 0 }}>Excluir <strong>{d.title}</strong>? Esta ação fica na auditoria e não pode ser desfeita.</p></ConfirmModal></>}</AsyncView>)
+}

@@ -1,0 +1,5 @@
+import sanitizeHtml from 'sanitize-html'
+// Todo HTML vindo do editor passa por aqui antes de ir ao banco (proteção contra XSS).
+export const clean = html => sanitizeHtml(html || '', { allowedTags: ['p', 'h2', 'h3', 'strong', 'em', 'u', 'ul', 'ol', 'li', 'a', 'img', 'br', 'blockquote'],
+  allowedAttributes: { a: ['href', 'target', 'rel'], img: ['src', 'alt'] }, allowedSchemes: ['http', 'https'], allowProtocolRelative: false, exclusiveFilter: f => f.tag === 'img' && !/^\/uploads\/[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(f.attribs.src || ''), allowedClasses: { img: ['img-left', 'img-right', 'img-center', 'img-sm', 'img-md', 'img-lg'] },
+  transformTags: { a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer', target: '_blank' }) } })

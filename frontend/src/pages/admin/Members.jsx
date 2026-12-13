@@ -1,0 +1,51 @@
+import { useState } from 'react'; import { Users, Globe, Network, PauseCircle, PlayCircle, Ban, Eye, SearchX, ShieldCheck } from 'lucide-react'
+import { Avatar, Badge, Button, ConfirmModal, Empty, Modal, PageHeader, Pagination, SearchInput, Select, Tabs, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'
+import { useApi, useDebounced } from '../../hooks/useApi.js'; import { api } from '../../services/api.js'; import { useAuth } from '../../context/AuthContext.jsx'; import { fmt, fmtDate } from '../../utils/format.js'
+const ST = { ativo: ['green', 'Ativo'], suspenso: ['amber', 'Suspenso'], bloqueado: ['red', 'Bloqueado'], desligado: ['orange', 'Desligado'] }
+const TXT = { suspend: ['Suspender conta', 'A conta fica suspensa e o membro não consegue entrar até ser reativado. As sessões abertas caem na hora.'], block: ['Bloquear acesso', 'O acesso ao System é bloqueado e as sessões abertas caem na hora.'], reactivate: ['Reativar conta', 'O membro volta a poder entrar no System.'] }
+// Lista de membros com dados PRIVADOS (IP, datas, quem aprovou). Só aparece para quem tem a permissão "Dashboard: membros".
+export default function Members() {
+  const toast = useToast(); const { user } = useAuth(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [rank, setRank] = useState(''); const [div, setDiv] = useState(''); const [page, setPage] = useState(1); const dq = useDebounced(q, 300)
+  const qs = new URLSearchParams({ ...(dq && { q: dq }), ...(status && { status }), ...(rank && { rank }), ...(div && { division: div }), page: String(page) }).toString()
+  const { data, loading, error, reload } = useApi('/members?' + qs); const { data: ranks } = useApi('/ranks'); const { data: divs } = useApi('/divisions')
+  const [sel, setSel] = useState(null); const [act, setAct] = useState(null); const [reason, setReason] = useState('')
+  const { data: d, loading: ld, error: ed, reload: rd } = useApi(sel ? `/members/${sel.id}` : null)
+  const items = data?.items || []; const counts = data?.counts || {}; const total = Object.values(counts).reduce((a, b) => a + b, 0); const filtered = !!(q || status || rank || div)
+  const filter = fn => v => { fn(v); setPage(1) }
+  const run = async () => { if (reason.trim().length < 3) return toast('Escreva o motivo (mínimo de 3 letras).', 'error'); try { await api(`/members/${sel.id}/status`, { method: 'POST', body: { action: act, reason: reason.trim() } }); toast('Ação registrada.'); setAct(null); setReason(''); rd(); reload() } catch (e) { toast(e.message, 'error'); setAct(null) } }
+  const can = m => m && m.id !== user.id && (user.isSuper || !m.isAdmin) // ninguém age em si mesmo; só a Administração Máxima age em outro administrador máximo
+  const st = d?.status
+  return (<><PageHeader title="Membros" desc="Lista completa com dados privados (IP, datas e histórico de acesso). Use com cuidado: estes dados são pessoais." />
+    <Tabs value={status} onChange={filter(setStatus)} tabs={[{ id: '', label: 'Todos', count: total }, ...Object.entries(ST).map(([id, [, label]]) => ({ id, label: label + 's', count: counts[id] ?? 0 }))]} />
+    <div className="toolbar"><SearchInput value={q} onChange={filter(setQ)} placeholder="Buscar por nickname ou nome" /><Select label="Patente" placeholder="Todas as patentes" options={(ranks || []).map(x => x.name)} value={rank} onChange={filter(setRank)} /><Select label="Divisão" placeholder="Todas as divisões" options={(divs || []).map(x => x.name)} value={div} onChange={filter(setDiv)} /></div>
+    <AsyncView loading={loading && !data} error={error} reload={reload}>{items.length ? <><div className="card flush scroll-x"><table className="tbl"><thead><tr><th>Membro</th><th>Status</th><th>Patente e divisão</th><th>Datas</th><th>Último acesso</th><th>IPs</th><th /></tr></thead><tbody>{items.map(m => <tr key={m.id}>
+      <td><div className="row"><Avatar nick={m.nick} size={40} /><div><strong>{m.nick}</strong>{m.name && <div className="mem-sub">{m.name}</div>}</div></div></td>
+      <td><Badge tone={ST[m.status][0]}>{ST[m.status][1]}</Badge>{(m.status === 'suspenso' || m.status === 'bloqueado') && <div className="mem-sub" style={{ marginTop: 4 }}>{m.statusBy ? `por ${m.statusBy} ` : ''}{m.statusChangedAt && `em ${fmt(m.statusChangedAt)}`}</div>}</td>
+      <td>{m.rank || <span className="meta">Sem patente</span>}<div className="mem-sub">{m.division ? `${m.division}${m.divisionRole ? ' · ' + m.divisionRole : ''}` : 'Sem divisão'}</div></td>
+      <td className="nowrap"><div className="mem-sub">Cadastro: <span style={{ color: 'var(--text)' }}>{fmtDate(m.createdAt)}</span></div><div className="mem-sub">Entrada: <span style={{ color: 'var(--text)' }}>{m.joined || '-'}</span></div><div className="mem-sub">Aprovado por: <span style={{ color: 'var(--text)' }}>{m.approvedBy || '-'}</span></div></td>
+      <td className="nowrap">{m.lastLoginAt ? <>{fmt(m.lastLoginAt)}<div className="mem-sub">{m.lastIp || 'IP não registrado'}</div></> : <span className="meta">Nunca acessou</span>}</td>
+      <td><div className="badges"><Badge tone="blue" icon={Network}>{m.ipCount} {m.ipCount === 1 ? 'IP' : 'IPs'}</Badge>{m.sharedWith > 0 && <Badge tone="amber" icon={Users}>Divide IP com {m.sharedWith}</Badge>}{m.vpn && <Badge tone="amber" icon={Globe}>VPN/Proxy</Badge>}</div></td>
+      <td style={{ textAlign: 'right' }}><Button icon={Eye} onClick={() => setSel(m)}>Detalhes</Button></td></tr>)}</tbody></table></div>
+      <Pagination page={data.page} total={data.pages} onChange={setPage} /><p className="meta" style={{ marginTop: 12 }}>{data.total} {data.total === 1 ? 'membro' : 'membros'}. Pendentes e recusados ficam em Solicitações. IP compartilhado considera os últimos 30 dias e é só um indício, não prova.</p></>
+      : <Empty icon={filtered ? SearchX : ShieldCheck} title={filtered ? 'Nenhum membro encontrado' : 'Nenhum membro ainda'} text={filtered ? 'Tente remover algum filtro.' : 'Os membros aprovados aparecerão aqui.'} action={filtered && <Button onClick={() => { setQ(''); setStatus(''); setRank(''); setDiv(''); setPage(1) }}>Limpar filtros</Button>} />}</AsyncView>
+    <Modal wide open={!!sel} onClose={() => setSel(null)} title="Detalhes do membro" footer={d && can(d) && <>
+      {st === 'ativo' && <button className="btn" onClick={() => { setReason(''); setAct('suspend') }}><PauseCircle size={16} strokeWidth={1.75} />Suspender conta</button>}
+      {(st === 'suspenso' || st === 'bloqueado') && <button className="btn" onClick={() => { setReason(''); setAct('reactivate') }}><PlayCircle size={16} strokeWidth={1.75} />Reativar conta</button>}
+      {(st === 'ativo' || st === 'suspenso') && <button className="btn btn-danger" onClick={() => { setReason(''); setAct('block') }}><Ban size={16} strokeWidth={1.75} />Bloquear acesso</button>}</>}>
+      <AsyncView loading={ld} error={ed} reload={rd}>{d && <><div className="row" style={{ marginBottom: 12 }}><Avatar nick={d.nick} size={56} /><div><h2>{d.nick}</h2><div className="row" style={{ gap: 8 }}><Badge tone={ST[d.status][0]}>{ST[d.status][1]}</Badge>{d.name && <span className="meta">{d.name}</span>}</div></div></div>
+        {!can(d) && <p className="meta" style={{ marginTop: 0 }}>{d.id === user.id ? 'Você não pode suspender ou bloquear a própria conta.' : 'Só a Administração Máxima pode agir sobre outro administrador máximo.'}</p>}
+        {d.status === 'desligado' && <p className="meta" style={{ marginTop: 0 }}>Membro desligado: a demissão é tratada em Demissões. Aqui só dá para consultar.</p>}
+        <dl className="kv"><dt>Patente</dt><dd>{d.rank || 'Sem patente'}</dd><dt>Divisão</dt><dd>{d.division ? `${d.division}${d.divisionRole ? ' · ' + d.divisionRole : ''}` : 'Sem divisão'}</dd>
+          <dt>Cadastro</dt><dd>{fmt(d.createdAt)}</dd><dt>Entrada no System</dt><dd>{d.joined || '-'}</dd><dt>Aprovado por</dt><dd>{d.approvedBy || '-'}{d.approvedAt && <span className="meta"> em {fmt(d.approvedAt)}</span>}</dd>
+          {d.statusReason && <><dt>Motivo do status</dt><dd>{d.statusReason}<div className="meta">{d.statusBy ? `${d.statusBy} · ` : ''}{fmt(d.statusChangedAt)}</div></dd></>}
+          <dt>Último acesso</dt><dd>{d.lastLoginAt ? <>{fmt(d.lastLoginAt)} <span className="meta">IP {d.lastIp || 'não registrado'}</span></> : 'Nunca acessou'}</dd>
+          <dt>Senhas erradas</dt><dd>{d.failedAttempts}{d.lockedUntil && new Date(d.lockedUntil) > new Date() && <span className="meta"> · conta travada até {fmt(d.lockedUntil)}</span>}</dd>
+          <dt>VPN ou proxy</dt><dd>{d.vpn ? <Badge tone="amber">Detectado</Badge> : <Badge tone="green">Não detectado</Badge>}</dd>
+          <dt>Histórico de IPs</dt><dd>{d.ips.length ? d.ips.map(i => <div key={i.ip}>{i.ip} <span className="meta">{i.n}x · primeiro {fmt(i.firstAt)} · último {fmt(i.lastAt)}{i.vpn ? ' · VPN' : ''}</span></div>) : 'Nenhum acesso registrado'}</dd>
+          <dt>Contas no mesmo IP</dt><dd>{d.linked.length ? d.linked.map(l => <div key={l.nick + l.ip}>{l.nick} <span className="meta">IP {l.ip}</span></div>) : 'Nenhuma'}</dd>
+          <dt>Últimas tentativas</dt><dd>{d.recent.length ? d.recent.map((r, i) => <div key={i}>{fmt(r.at)} <span className="meta">{r.ip || 'sem IP'} · {r.success ? 'entrou' : 'senha incorreta'}</span></div>) : 'Nenhuma'}</dd>
+          <dt>Cargos de administração</dt><dd>{d.roles.length ? d.roles.join(', ') : 'Nenhum'}</dd>
+          <dt>Advertências</dt><dd>{d.warnings.length ? d.warnings.map((w, i) => <div key={i}>{w.detail} <span className="meta">por {w.by} em {fmt(w.at)}</span><div className="meta">{w.comment}</div></div>) : 'Nenhuma'}</dd></dl></>}</AsyncView></Modal>
+    <ConfirmModal open={!!act} onClose={() => setAct(null)} tone={act === 'reactivate' ? 'ok' : 'danger'} title={act ? TXT[act][0] : ''} confirmLabel={act ? TXT[act][0] : ''} requireText={sel?.nick} onConfirm={run}>
+      <p style={{ margin: 0 }}>{act && TXT[act][1]} A ação fica registrada na auditoria.</p><div className="field" style={{ marginTop: 12 }}><label htmlFor="mrs">Motivo (obrigatório)</label><textarea id="mrs" className="textarea" rows="2" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></div></ConfirmModal></>)
+}
