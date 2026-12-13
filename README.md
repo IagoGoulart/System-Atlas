@@ -5,7 +5,7 @@ Front-end: React + Vite (`frontend/`). Back-end: Node.js + Express + PostgreSQL 
 ## Instalação (passo a passo)
 1. Instale Node.js 18+ e PostgreSQL 14+.
 2. Crie o banco: `createdb atlas` (ou pelo pgAdmin).
-3. Rode o arquivo `backend/database/init.sql` nesse banco (cria todas as tabelas e os dados iniciais). Banco já existente: rode só a `migration-004-categorias-favicon-membros.sql` (pode repetir sem problema).
+3. Rode o arquivo `backend/database/init.sql` nesse banco (cria todas as tabelas e os dados iniciais). Para um banco existente, aplique as migrações pendentes na ordem descrita em "Atualizando um banco já criado".
 4. Backend: `cd backend && npm install && cp .env.example .env`. Preencha `DATABASE_URL` e `JWT_SECRET` (mínimo 32 caracteres; o `.env.example` mostra como gerar).
 5. Crie o primeiro administrador: `ADMIN_NICK=SeuNick ADMIN_PASSWORD='SuaSenha123' npm run create-admin`.
 6. Inicie: `npm run dev` (API em http://localhost:3333).
@@ -24,7 +24,7 @@ Front-end: React + Vite (`frontend/`). Back-end: Node.js + Express + PostgreSQL 
 - Log de auditoria que o banco impede de alterar (só a Administração Máxima apaga, e a exclusão também é registrada).
 
 ## Antes de publicar na internet
-- Use HTTPS e `NODE_ENV=production`. Atrás de proxy (Nginx, Render, Railway) defina `TRUST_PROXY=1`.
+- Use HTTPS e `NODE_ENV=production`. Configure `TRUST_PROXY` com a quantidade e a cadeia reais de proxies confiáveis; não copie `1` ou `2` sem validar todos os caminhos até a API. Evite `trust proxy: true`. O backend registra apenas a contagem da cadeia e se o IP resolvido difere do socket, nunca o IP bruto nesses logs.
 - No banco, use o usuário limitado do bloco opcional no final de `init.sql`.
 - Faça backup do banco e mantenha as dependências atualizadas (`npm audit`).
 
@@ -70,7 +70,10 @@ Dashboard > **Membros**: todos os ativos, suspensos, bloqueados e desligados, co
 Em documentos, scripts e publicações, clique numa imagem dentro do editor para colocá-la ao lado do texto (esquerda ou direita), centralizar ou mudar o tamanho.
 
 ## Atualizando um banco já criado
-Rode, nesta ordem e uma vez cada, `backend/database/migration-002-completa.sql` e `migration-003-aulas-por-divisao.sql` (ele inclui tudo que for preciso, inclusive a anulação de operações, e pode ser repetido sem problema).
+Rode, nesta ordem, as migrações pendentes: `migration-002-completa.sql`, `migration-003-aulas-por-divisao.sql`, `migration-004-categorias-favicon-membros.sql` e `migration-005-retencao-ips.sql`. As migrações 002–005 podem ser repetidas sem estragar os dados.
+
+## IPs e retenção
+Os logs de login (`access_logs`) e o último IP de login ficam limitados aos últimos 90 dias; a API faz a limpeza ao iniciar e diariamente. O `audit_log` não é apagado automaticamente. Alertas de IP compartilhado comparam logins bem-sucedidos nos últimos 30 dias e são apenas indícios, não prova de contas da mesma pessoa. Status de VPN/proxy sem consulta concluída é exibido como "Não verificado".
 
 ## Segurança em produção
 Veja `deploy/SERVIDOR-LINUX.md` (checklist do servidor) e `deploy/nginx.conf.example`. O backend já tem um escudo contra varreduras (variável `SHIELD`): em produção ele bloqueia por 30 minutos quem procura `.env`, `.git`, `wp-login.php`, usa `../`, injeção na URL ou ferramentas como sqlmap e nikto. Para testar o próprio site com essas ferramentas, use `SHIELD=off` só durante o teste.

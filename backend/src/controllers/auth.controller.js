@@ -52,7 +52,8 @@ export const login = wrap(async (req, res) => {
   if (u.status !== 'ativo') { const [code, msg] = BLOCKED[u.status]; throw new AppError(403, msg, code) }
   await q('update users set failed_attempts=0,locked_until=null,last_login_at=now(),last_login_ip=$2 where id=$1', [u.id, req.ip || null])
   const [log] = await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,true) returning id', [u.id, b.nick, req.ip || null, ua])
-  checkVpn(req.ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id])).catch(() => {})
+  checkVpn(req.ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id]))
+    .catch(error => console.error(JSON.stringify({ event: 'vpn_check_result_persist_failed', message: error.message })))
   res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { httpOnly: true, secure: true, sameSite: 'none', maxAge: 8 * 3600e3, path: '/' })
   res.json(await sessionUser(await loadUser(u.id)))
 })

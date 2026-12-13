@@ -23,7 +23,7 @@ A porta 3333 (API) e a 5432 (Postgres) **não** podem ficar abertas para a inter
 ## 4. Rodar a API
 - Como usuário comum, com **systemd** e proteções: `NoNewPrivileges=true`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`, `ReadWritePaths=/caminho/atlas/backend/uploads`.
 - `chmod 600 backend/.env` e dono = o usuário comum. Nunca versione o `.env`.
-- `.env` de produção: `NODE_ENV=production`, `TRUST_PROXY=1`, `FRONTEND_URL=https://SEU_DOMINIO`, `JWT_SECRET` novo e forte.
+- `.env` de produção: `NODE_ENV=production`, `TRUST_PROXY=1` (somente se houver exatamente um proxy confiável), `FRONTEND_URL=https://SEU_DOMINIO`, `JWT_SECRET` novo e forte. Determine o valor pela topologia real; não use um número fixo se houver caminhos com quantidades diferentes de proxies.
 
 ## 5. Nginx + HTTPS
 - Use `deploy/nginx.conf.example` e emita o certificado com `certbot --nginx`.

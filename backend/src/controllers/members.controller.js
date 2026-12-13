@@ -8,7 +8,11 @@ const BASE = `select u.id,u.nick,u.real_name name,u.status,rk.name rank,dv.divis
     exists(select 1 from user_roles ur join roles ro on ro.id=ur.role_id where ur.user_id=u.id and ro.is_super) "isAdmin"
   from users u left join ranks rk on rk.id=u.rank_id left join users ab on ab.id=u.approved_by left join users sb on sb.id=u.status_changed_by
   left join lateral (select d.name division,dr.name role from user_divisions ud join divisions d on d.id=ud.division_id join division_roles dr on dr.id=ud.division_role_id where ud.user_id=u.id order by dr.sort_order limit 1) dv on true
-  left join lateral (select count(distinct l.ip)::int ips,bool_or(l.is_vpn) vpn from access_logs l where l.user_id=u.id and l.success) st on true
+  left join lateral (
+    select count(distinct l.ip)::int ips,
+      (select l2.is_vpn from access_logs l2 where l2.user_id=u.id and l2.success and l2.created_at>now()-interval '90 days' order by l2.created_at desc,l2.id desc limit 1) vpn
+    from access_logs l where l.user_id=u.id and l.success and l.created_at>now()-interval '90 days'
+  ) st on true
   left join lateral (select count(distinct l2.user_id)::int n from access_logs l join access_logs l2 on l2.ip=l.ip and l2.user_id<>l.user_id and l2.success and l2.created_at>now()-interval '30 days' where l.user_id=u.id and l.success and l.created_at>now()-interval '30 days') sh on true`
 export const list = wrap(async (req, res) => {
   const s = z.object({ q: z.string().trim().max(30).optional(), status: z.enum(STATUS).optional(), rank: z.string().max(40).optional(), division: z.string().max(60).optional(), page: z.coerce.number().int().min(1).max(10000).default(1) }).parse(req.query)
@@ -22,9 +26,9 @@ export const list = wrap(async (req, res) => {
 })
 export const detail = wrap(async (req, res) => { const id = idParam(req)
   const [m] = await q(`${BASE} where u.id=$1 and u.status in ${IN}`, [id]); if (!m) throw new AppError(404, 'Membro não encontrado.')
-  const ips = await q('select host(ip) ip,count(*)::int n,min(created_at) "firstAt",max(created_at) "lastAt",coalesce(bool_or(is_vpn),false) vpn from access_logs where user_id=$1 and success group by ip order by max(created_at) desc limit 20', [id])
-  const recent = await q('select host(ip) ip,success,created_at "at" from access_logs where user_id=$1 order by created_at desc limit 10', [id])
-  const linked = await q('select u2.nick,host(l.ip) ip from access_logs l join access_logs l2 on l2.ip=l.ip and l2.user_id<>l.user_id and l2.success join users u2 on u2.id=l2.user_id where l.user_id=$1 and l.success group by u2.nick,l.ip order by u2.nick limit 30', [id])
+  const ips = await q("select host(ip) ip,count(*)::int n,min(created_at) \"firstAt\",max(created_at) \"lastAt\",bool_or(is_vpn) vpn from access_logs where user_id=$1 and success and created_at>now()-interval '90 days' group by ip order by max(created_at) desc limit 20", [id])
+  const recent = await q("select host(ip) ip,success,created_at \"at\" from access_logs where user_id=$1 and created_at>now()-interval '90 days' order by created_at desc limit 10", [id])
+  const linked = await q("select u2.nick,host(l.ip) ip from access_logs l join access_logs l2 on l2.ip=l.ip and l2.user_id<>l.user_id and l2.success and l2.created_at>now()-interval '30 days' join users u2 on u2.id=l2.user_id where l.user_id=$1 and l.success and l.created_at>now()-interval '30 days' group by u2.nick,l.ip order by u2.nick limit 30", [id])
   const roles = await q('select r.name from user_roles ur join roles r on r.id=ur.role_id where ur.user_id=$1 order by r.name', [id])
   const warnings = await q("select o.detail,o.comment,o.created_at \"at\",a.nick \"by\" from operations o join users a on a.id=o.created_by where o.target_user_id=$1 and o.kind='advertencias' and o.annulled_at is null order by o.created_at desc limit 10", [id])
   res.json({ ...m, ips, recent, linked, roles: roles.map(r => r.name), warnings }) })

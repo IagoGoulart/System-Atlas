@@ -31,4 +31,4 @@ server {
   location /         { root /var/www/atlas; try_files $uri /index.html; }
 }
 # /etc/nginx/proxy_params costuma já ter Host, X-Real-IP, X-Forwarded-For e X-Forwarded-Proto. Confira.
-# No .env do backend: NODE_ENV=production, TRUST_PROXY=1 e FRONTEND_URL=https://SEU_DOMINIO
+# No .env do backend: NODE_ENV=production, TRUST_PROXY=1 (um proxy Nginx) e FRONTEND_URL=https://SEU_DOMINIO

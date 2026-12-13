@@ -121,6 +121,8 @@ create table access_logs (
   ip inet, user_agent text, success boolean not null, is_vpn boolean, created_at timestamptz not null default now());
 create index access_logs_ip_idx on access_logs(ip, created_at desc);
 create index access_logs_user_idx on access_logs(user_id, created_at desc);
+create index access_logs_created_at_idx on access_logs(created_at);
+create index users_last_login_ip_retention_idx on users(last_login_at) where last_login_ip is not null;
 
 create table audit_log (
   id int generated always as identity primary key, actor_id int references users(id) on delete set null, actor_nick citext,

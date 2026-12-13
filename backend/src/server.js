@@ -7,7 +7,19 @@ const authLogPaths = new Set(['/api/auth/login', '/api/auth/me', '/api/notificat
 app.use((req, res, next) => {
   if (!authLogPaths.has(req.path)) return next()
   const startedAt = Date.now()
-  res.on('finish', () => console.info(JSON.stringify({ event: 'auth_request', method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt })))
+  const forwardedFor = req.get('x-forwarded-for')
+  const forwardedForEntries = forwardedFor ? forwardedFor.split(',').filter(value => value.trim()).length : 0
+  res.on('finish', () => console.info(JSON.stringify({
+    event: 'auth_request',
+    method: req.method,
+    path: req.path,
+    status: res.statusCode,
+    durationMs: Date.now() - startedAt,
+    trustProxy: env.TRUST_PROXY,
+    forwardedForEntries,
+    trustedIpChainEntries: req.ips.length,
+    resolvedIpDiffersFromSocket: req.ip !== req.socket.remoteAddress
+  })))
   next()
 })
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true })); app.use(globalLimiter); app.use(express.json({ limit: '300kb' })); app.use(cookieParser()); app.use(originGuard)
@@ -15,4 +27,17 @@ app.use('/uploads', express.static(env.UPLOAD_DIR, { dotfiles: 'deny', index: fa
 app.get('/api/health', (req, res) => res.json({ ok: true })); app.use('/api', routes); app.use(notFound); app.use(errorHandler)
 const server = app.listen(env.PORT, () => console.log(`API SYSTEM ATLAS na porta ${env.PORT}`))
 server.headersTimeout = 15000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000; server.maxHeadersCount = 50 // corta conexões lentas (ataque slowloris)
-const stop = () => server.close(() => pool.end().then(() => process.exit(0))); process.on('SIGTERM', stop); process.on('SIGINT', stop)
+if (!env.VPN_CHECK_URL) console.info('VPN_CHECK_URL não configurada; status de VPN/proxy ficará como não verificado.')
+const purgeExpiredAccessLogs = async () => {
+  try {
+    const { rowCount: deletedLogs } = await pool.query("delete from access_logs where created_at < now() - interval '90 days'")
+    const { rowCount: clearedLastLoginIps } = await pool.query("update users set last_login_ip=null where last_login_ip is not null and last_login_at < now() - interval '90 days'")
+    if (deletedLogs || clearedLastLoginIps) console.info(JSON.stringify({ event: 'access_log_retention', deletedLogs, clearedLastLoginIps }))
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'access_log_retention_failed', message: error.message }))
+  }
+}
+void purgeExpiredAccessLogs()
+const accessLogRetentionTimer = setInterval(() => { void purgeExpiredAccessLogs() }, 24 * 60 * 60 * 1000)
+accessLogRetentionTimer.unref()
+const stop = () => { clearInterval(accessLogRetentionTimer); server.close(() => pool.end().then(() => process.exit(0))) }; process.on('SIGTERM', stop); process.on('SIGINT', stop)
