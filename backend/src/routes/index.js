@@ -1,11 +1,12 @@
 import { Router } from 'express'; import multer from 'multer'
-import { authenticate, requirePermission as P, requireSuper } from '../middlewares/auth.js'; import { authLimiter, loginLimiter } from '../middlewares/security.js'
+import { authenticate, requirePermission as P, requireSuper } from '../middlewares/auth.js'; import { authLimiter, loginLimiter, uploadLimiter } from '../middlewares/security.js'
 import * as auth from '../controllers/auth.controller.js'; import * as users from '../controllers/users.controller.js'; import * as ranks from '../controllers/ranks.controller.js'; import * as divs from '../controllers/divisions.controller.js'
 import * as ops from '../controllers/operations.controller.js'; import * as reqs from '../controllers/requests.controller.js'; import * as c from '../controllers/content.controller.js'; import * as notif from '../controllers/notifications.controller.js'
 import * as sec from '../controllers/security.controller.js'; import * as roles from '../controllers/roles.controller.js'; import * as aud from '../controllers/audit.controller.js'; import * as set from '../controllers/settings.controller.js'
 import * as members from '../controllers/members.controller.js'; import * as ls from '../controllers/lessons.controller.js'; import * as leaves from '../controllers/leaves.controller.js'; import { stats } from '../controllers/stats.controller.js'; import { upload } from '../controllers/uploads.controller.js'
 import * as finance from '../controllers/finance.controller.js'
-const r = Router(); const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } })
+import { MAX_UPLOAD_BYTES } from '../services/media.js'
+const r = Router(); const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 2, parts: 3 } })
 // ===== Públicas (com limite de tentativas) =====
 r.post('/auth/register', authLimiter, auth.register); r.post('/auth/verify-habbo', authLimiter, auth.verify); r.post('/auth/login', loginLimiter, authLimiter, auth.login)
 r.post('/auth/forgot', authLimiter, auth.forgot); r.post('/auth/reset', authLimiter, auth.reset); r.post('/auth/logout', auth.logout); r.get('/settings/public', set.pub)
@@ -39,5 +40,5 @@ r.get('/finance/summary', P('admin.finance'), finance.summary); r.get('/finance/
 r.get('/finance/expenses', P('admin.finance'), finance.expenses); r.post('/finance/expenses', P('admin.finance'), finance.createExpense)
 r.put('/finance/expenses/:id', P('admin.finance'), finance.updateExpense); r.post('/finance/expenses/:id/cancel', P('admin.finance'), finance.cancelExpense)
 r.put('/finance/budgets', P('admin.finance'), finance.updateBudgets)
-r.post('/uploads', P('publications.manage', 'documents.manage', 'scripts.manage', 'divisions.manage', 'admin.settings'), up.single('file'), upload)
+r.post('/uploads', P('publications.manage', 'documents.manage', 'scripts.manage', 'divisions.manage', 'admin.settings'), uploadLimiter, up.single('file'), upload)
 export default r

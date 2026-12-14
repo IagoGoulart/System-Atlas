@@ -77,7 +77,7 @@ function Form({ s }) {
         <div className="profile-banner-admin-meta"><strong>{banner.name}</strong><button type="button" className="btn btn-ghost btn-sm" aria-label={`Remover banner ${banner.name}`} disabled={bannerBusy} onClick={() => setBannerToRemove(banner)}><Trash2 size={15} strokeWidth={1.75} />Remover</button></div>
       </article>)}</div> : <div className="profile-banner-admin-empty">Ainda não há banners personalizados. Os militares verão o banner padrão decorado até você adicionar opções.</div>}
       <ConfirmModal open={!!bannerToRemove} onClose={() => setBannerToRemove(null)} title="Remover banner da biblioteca?" confirmLabel="Remover banner" tone="danger" onConfirm={removeBanner}>
-        <p>Quem escolheu <strong>{bannerToRemove?.name}</strong> voltará ao banner padrão. Essa ação não remove a imagem da pasta de uploads.</p>
+        <p>Quem escolheu <strong>{bannerToRemove?.name}</strong> voltará ao banner padrão. A imagem também é apagada do armazenamento de imagens.</p>
       </ConfirmModal>
     </div>
     <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}><Button variant="primary" icon={Save} loading={busy} onClick={save}>Salvar configurações</Button></div></section>

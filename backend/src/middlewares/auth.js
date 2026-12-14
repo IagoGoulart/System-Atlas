@@ -1,5 +1,8 @@
 import jwt from 'jsonwebtoken'; import { q } from '../config/database.js'; import { env } from '../config/env.js'; import { AppError, wrap } from '../utils/http.js'
 export const COOKIE = env.NODE_ENV === 'production' ? '__Host-atlas_token' : 'atlas_token' // o prefixo __Host- impede que outro subdomínio sobrescreva o cookie
+// O navegador só fala com o domínio da Vercel (as chamadas /api passam pelo proxy), então o cookie é "same-site": SameSite=Strict.
+// Secure é obrigatório em produção (e exigido pelo prefixo __Host-); no seu computador (http://localhost) fica desligado.
+export const cookieOptions = { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }
 // Carrega o usuário e as permissões (união de todos os cargos). Quem tem cargo "super" recebe todas.
 export async function loadUser(id) {
   const [u] = await q('select u.id,u.nick,u.status,u.token_version,rk.sort_order rank_order from users u left join ranks rk on rk.id=u.rank_id where u.id=$1', [id]); if (!u) return null

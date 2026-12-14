@@ -1,4 +1,4 @@
-import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, idParam, uploadUrl } from '../utils/http.js'; import { audit, notify } from '../utils/log.js'; import { NICK_RE } from '../utils/habbo.js'
+import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, idParam, uploadUrl } from '../utils/http.js'; import { audit, notify } from '../utils/log.js'; import { media } from '../services/media.js'; import { NICK_RE } from '../utils/habbo.js'
 const isLead = k => k === 'lider' || k === 'vice'
 // Pode gerenciar os membros: administração, ou quem tem, NESTA divisão, um cargo com a permissão "division.members" (por padrão Líder e Vice-líder).
 const canMembers = async (run, user, id) => user.permissions.includes('divisions.manage') || (await run("select 1 from user_divisions ud join division_role_perms p on p.division_id=ud.division_id and p.division_role_id=ud.division_role_id where ud.user_id=$1 and ud.division_id=$2 and p.permission_key='division.members'", [user.id, id])).length > 0
@@ -9,8 +9,14 @@ export const get = wrap(async (req, res) => { const [d] = await q('select id,slu
   d.members = await q("select u.nick,rk.name rank,dr.name role,dr.kind from user_divisions ud join users u on u.id=ud.user_id join division_roles dr on dr.id=ud.division_role_id left join ranks rk on rk.id=u.rank_id where ud.division_id=$1 and u.status in ('ativo','suspenso') order by dr.sort_order,u.nick", [d.id])
   d.canManageMembers = await canMembers(q, req.user, d.id); res.json(d) })
 export const update = wrap(async (req, res) => { const id = idParam(req); const b = z.object({ description: z.string().trim().max(300).optional(), imageUrl: uploadUrl.nullable().optional() }).parse(req.body)
-  await tx(async c => { const { rows: [o] } = await c.query('select name,description,image_url from divisions where id=$1 for update', [id]); if (!o) throw new AppError(404, 'Divisão não encontrada.')
-    await c.query('update divisions set description=coalesce($1,description),image_url=case when $2::boolean then $3 else image_url end where id=$4', [b.description ?? null, b.imageUrl !== undefined, b.imageUrl ?? null, id]); await audit(c, { req, type: 'Divisão', action: 'Editou divisão', target: o.name, before: o, after: b }) }); res.json({ ok: true }) })
+  const changed = b.imageUrl !== undefined
+  const out = await tx(async c => { const { rows: [o] } = await c.query('select name,description,image_url,image_public_id from divisions where id=$1 for update', [id]); if (!o) throw new AppError(404, 'Divisão não encontrada.')
+    const img = changed ? await media.resolve(b.imageUrl, c) : null
+    await c.query('update divisions set description=coalesce($1,description),image_url=case when $2::boolean then $3 else image_url end,image_public_id=case when $2::boolean then $5 else image_public_id end where id=$4', [b.description ?? null, changed, img?.url ?? null, id, img?.publicId ?? null])
+    await audit(c, { req, type: 'Divisão', action: 'Editou divisão', target: o.name, before: { name: o.name, description: o.description, image_url: o.image_url }, after: b })
+    return changed ? { old: media.idsOf(o.image_public_id), now: media.idsOf(img.publicId) } : null })
+  if (out) await media.releaseRemoved(out.old, out.now) // só depois do commit; nunca derruba a requisição
+  res.json({ ok: true }) })
 const slugify = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'divisao'
 export const create = wrap(async (req, res) => { const b = z.object({ name: z.string().trim().min(2, 'Informe o nome da divisão.').max(60), description: z.string().trim().max(300).default('') }).parse(req.body)
   const r = await tx(async c => { const base = slugify(b.name); let slug = base, n = 1; while ((await c.query('select 1 from divisions where slug=$1', [slug])).rowCount) slug = `${base}-${++n}`
@@ -18,8 +24,9 @@ export const create = wrap(async (req, res) => { const b = z.object({ name: z.st
     await c.query("insert into division_role_perms select $1,id,'division.members' from division_roles where kind in ('lider','vice')", [x.id]) // Líder e Vice-líder gerenciam os membros
     await audit(c, { req, type: 'Divisão', action: 'Criou divisão', target: b.name, after: b }); return x }); res.status(201).json(r) })
 export const remove = wrap(async (req, res) => { const id = idParam(req)
-  await tx(async c => { const { rows: [d] } = await c.query('select name from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
-    const { rowCount } = await c.query('delete from user_divisions where division_id=$1', [id]); await c.query('delete from divisions where id=$1', [id]); await audit(c, { req, type: 'Divisão', action: 'Excluiu divisão', target: d.name, before: { membros: rowCount } }) }); res.json({ ok: true }) })
+  const old = await tx(async c => { const { rows: [d] } = await c.query('select name,image_public_id from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
+    const { rowCount } = await c.query('delete from user_divisions where division_id=$1', [id]); await c.query('delete from divisions where id=$1', [id]); await audit(c, { req, type: 'Divisão', action: 'Excluiu divisão', target: d.name, before: { membros: rowCount } }); return media.idsOf(d.image_public_id) })
+  await media.release(old); res.json({ ok: true }) })
 // ===== Cargos dentro da divisão e as permissões de cada um (só nesta divisão) =====
 const OK_KEYS = "key not like 'admin.%' and key not in ('divisions.manage','portal.view')"
 export const permCatalog = wrap(async (req, res) => res.json(await q(`select key,label from permissions where ${OK_KEYS} order by key`)))

@@ -1,28 +1,5 @@
-import express from 'express'; import helmet from 'helmet'; import cors from 'cors'; import cookieParser from 'cookie-parser'
-import { env } from './config/env.js'; import { pool } from './config/database.js'; import routes from './routes/index.js'
-import { globalLimiter, originGuard } from './middlewares/security.js'; import { shield } from './middlewares/shield.js'; import { errorHandler, notFound } from './middlewares/error.js'
-import { verifyClientIp } from './middlewares/verified-client-ip.js'
-const app = express(); app.disable('x-powered-by'); app.set('etag', false); app.set('trust proxy', 0)
-app.use('/api', verifyClientIp)
-app.use(shield) // primeiro de tudo: barra varreduras antes de gastar recursos
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' }, hsts: { maxAge: 31536000, includeSubDomains: true } })); app.use((req, res, next) => { res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()'); res.setHeader('Cache-Control', 'no-store'); next() }) // cabeçalhos de segurança (HSTS, nosniff, frame, etc.)
-const authLogPaths = new Set(['/api/auth/login', '/api/auth/me', '/api/notifications'])
-app.use((req, res, next) => {
-  if (!authLogPaths.has(req.path)) return next()
-  const startedAt = Date.now()
-  res.on('finish', () => console.info(JSON.stringify({
-    event: 'auth_request',
-    method: req.method,
-    path: req.path,
-    status: res.statusCode,
-    durationMs: Date.now() - startedAt,
-    clientIpVerified: Boolean(req.clientIp)
-  })))
-  next()
-})
-app.use(cors({ origin: env.FRONTEND_URL, credentials: true })); app.use(globalLimiter); app.use(express.json({ limit: '300kb' })); app.use(cookieParser()); app.use(originGuard)
-app.use('/uploads', express.static(env.UPLOAD_DIR, { dotfiles: 'deny', index: false, setHeaders: res => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'") } }))
-app.get('/api/health', (req, res) => res.json({ ok: true })); app.use('/api', routes); app.use(notFound); app.use(errorHandler)
+import { env } from './config/env.js'; import { pool } from './config/database.js'; import { createApp } from './app.js'; import { media } from './services/media.js'
+const app = createApp()
 const server = app.listen(env.PORT, () => console.log(`API SYSTEM ATLAS na porta ${env.PORT}`))
 server.headersTimeout = 15000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000; server.maxHeadersCount = 50 // corta conexões lentas (ataque slowloris)
 if (!env.VPN_CHECK_URL) console.info('VPN_CHECK_URL não configurada; status de VPN/proxy ficará como não verificado.')
@@ -38,4 +15,15 @@ const purgeExpiredAccessLogs = async () => {
 void purgeExpiredAccessLogs()
 const accessLogRetentionTimer = setInterval(() => { void purgeExpiredAccessLogs() }, 24 * 60 * 60 * 1000)
 accessLogRetentionTimer.unref()
-const stop = () => { clearInterval(accessLogRetentionTimer); server.close(() => pool.end().then(() => process.exit(0))) }; process.on('SIGTERM', stop); process.on('SIGINT', stop)
+// Cloudinary: refaz as exclusões que falharam (fila no banco) e, se MEDIA_ORPHAN_SWEEP=on, remove uploads abandonados há mais de 48h.
+const mediaMaintenance = async () => {
+  if (!media.enabled) return
+  try {
+    const retried = await media.retryQueue(); const swept = env.MEDIA_ORPHAN_SWEEP === 'on' ? await media.sweepOrphans() : null
+    if (retried.pending || swept?.checked) console.info(JSON.stringify({ event: 'media_maintenance', retried, swept }))
+  } catch (error) { console.error(JSON.stringify({ event: 'media_maintenance_failed', message: error.message })) }
+}
+setTimeout(() => { void mediaMaintenance() }, 60e3).unref()
+const mediaMaintenanceTimer = setInterval(() => { void mediaMaintenance() }, 6 * 60 * 60 * 1000)
+mediaMaintenanceTimer.unref()
+const stop = () => { clearInterval(accessLogRetentionTimer); clearInterval(mediaMaintenanceTimer); server.close(() => pool.end().then(() => process.exit(0))) }; process.on('SIGTERM', stop); process.on('SIGINT', stop)

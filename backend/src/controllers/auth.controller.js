@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import crypto from 'node:crypto'; import { z } from 'zod'
 import { q, tx } from '../config/database.js'; import { env } from '../config/env.js'; import { AppError, wrap } from '../utils/http.js'; import { getHabboUser, NICK_RE } from '../utils/habbo.js'
-import { audit } from '../utils/log.js'; import { checkVpn } from '../utils/vpn.js'; import { COOKIE, loadUser } from '../middlewares/auth.js'
+import { audit } from '../utils/log.js'; import { checkVpn } from '../utils/vpn.js'; import { COOKIE, cookieOptions, loadUser } from '../middlewares/auth.js'
 const clientIp = req => req.clientIp || null
 const nick = z.string().trim().regex(NICK_RE, 'Nickname inválido.')
 const password = z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.').max(72, 'Senha muito longa.').regex(/[A-Za-z]/, 'A senha precisa ter letras.').regex(/\d/, 'A senha precisa ter números.')
@@ -56,10 +56,10 @@ export const login = wrap(async (req, res) => {
   const [log] = await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,true) returning id', [u.id, b.nick, ip, ua])
   if (ip) checkVpn(ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id]))
     .catch(error => console.error(JSON.stringify({ event: 'vpn_check_result_persist_failed', message: error.message })))
-  res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { httpOnly: true, secure: true, sameSite: 'none', maxAge: 8 * 3600e3, path: '/' })
+  res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { ...cookieOptions, maxAge: 8 * 3600e3 })
   res.json(await sessionUser(await loadUser(u.id)))
 })
-export const logout = (req, res) => { res.clearCookie(COOKIE, { httpOnly: true, secure: true, sameSite: 'none', path: '/' }); res.json({ ok: true }) }
+export const logout = (req, res) => { res.clearCookie(COOKIE, cookieOptions); res.json({ ok: true }) }
 export const me = wrap(async (req, res) => res.json(await sessionUser(req.user)))
 export const forgot = wrap(async (req, res) => { // resposta idêntica exista o nick ou não (não revela quem tem conta)
   const b = z.object({ nick }).parse(req.body); const code = newCode()

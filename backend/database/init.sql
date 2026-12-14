@@ -195,3 +195,36 @@ insert into role_permissions select r.id,p from roles r, unnest(array['portal.vi
 insert into division_role_perms select d.id,r.id,'division.members' from divisions d cross join division_roles r where r.kind in ('lider','vice');
 insert into division_role_perms select d.id,r.id,p from divisions d cross join division_roles r cross join unnest(array['scripts.view','scripts.manage','lessons.register']) p where d.slug in ('instrutores','professores') and r.kind in ('lider','vice','membro');
 insert into settings(key,value) values ('general','{"system_name":"SYSTEM ATLAS","institutional_text":"Organização e hierarquia a serviço da corporação.","primary_color":"#1E463A","secondary_color":"#2F6F5E","logo_url":null,"login_bg_url":null}');
+
+-- ===== Cloudinary (equivale a migration-010-cloudinary.sql; ja incluido para bancos novos) =====
+-- Guarda o public_id do Cloudinary ao lado de cada image_url e registra tudo o que o sistema enviou.
+-- Nada e apagado: as imagens antigas (/uploads/...) continuam funcionando ate serem migradas com `npm run media:migrate`.
+create table if not exists media_files (
+  id int generated always as identity primary key,
+  public_id text not null unique,
+  url text not null unique,
+  format text,
+  bytes int,
+  width int,
+  height int,
+  uploaded_by int references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists media_files_created_idx on media_files(created_at);
+
+-- Apagar no Cloudinary falhou? O public_id fica aqui e o servidor tenta de novo mais tarde (o registro do banco nunca fica preso).
+create table if not exists media_cleanup_queue (
+  public_id text primary key,
+  attempts int not null default 0,
+  last_error text,
+  next_attempt_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists media_cleanup_next_idx on media_cleanup_queue(next_attempt_at);
+
+alter table publications add column if not exists image_public_id text;
+alter table documents add column if not exists image_public_id text;
+alter table scripts add column if not exists image_public_id text;
+alter table divisions add column if not exists image_public_id text;
+alter table profile_banners add column if not exists image_public_id text;
+-- Logotipo, fundo do login e favicon ficam em settings (JSON): logo_public_id, login_bg_public_id e favicon_public_id.

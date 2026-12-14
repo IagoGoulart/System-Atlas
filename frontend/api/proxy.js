@@ -3,6 +3,7 @@ import { isIP } from 'node:net'
 import https from 'node:https'
 
 const API_HOST = 'system-atlas-api.onrender.com'
+const ROUTE_QUERY_PARAM = '__atlas_path'
 const SECRET_PATTERN = /^[a-f\d]{64}$/i
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -22,16 +23,40 @@ function unavailable(res, reason) {
   res.end(JSON.stringify({ message: 'Serviço temporariamente indisponível.' }))
 }
 
+function getUpstreamPath(req) {
+  if (typeof req.url !== 'string') return null
+
+  const requestUrl = new URL(req.url, 'https://vercel.local')
+  const routeValues = requestUrl.searchParams.getAll(ROUTE_QUERY_PARAM)
+  if (routeValues.length !== 1) return null
+
+  const route = routeValues[0]
+  const segments = route.split('/')
+  if (
+    !route ||
+    route.startsWith('/') ||
+    segments.some(segment => !segment || segment === '.' || segment === '..')
+  ) {
+    return null
+  }
+
+  requestUrl.searchParams.delete(ROUTE_QUERY_PARAM)
+  const query = requestUrl.searchParams.toString()
+  const encodedRoute = segments.map(segment => encodeURIComponent(segment)).join('/')
+  return `/api/${encodedRoute}${query ? `?${query}` : ''}`
+}
+
 export default function handler(req, res) {
   const secret = process.env.ATLAS_PROXY_SECRET
   const ip = req.headers['x-real-ip']
+  const path = getUpstreamPath(req)
   if (!secret || !SECRET_PATTERN.test(secret)) return unavailable(res, 'proxy_secret_unconfigured')
   if (typeof ip !== 'string' || isIP(ip) === 0) return unavailable(res, 'client_ip_unavailable')
-  if (typeof req.url !== 'string' || !req.url.startsWith('/api/')) return unavailable(res, 'invalid_api_path')
+  if (!path) return unavailable(res, 'invalid_api_path')
 
   const timestamp = String(Math.floor(Date.now() / 1000))
   const signature = createHmac('sha256', secret)
-    .update(`${timestamp}\n${req.method}\n${req.url}\n${ip}`)
+    .update(`${timestamp}\n${req.method}\n${path}\n${ip}`)
     .digest('hex')
 
   const headers = {}
@@ -52,7 +77,7 @@ export default function handler(req, res) {
   const upstream = https.request({
     hostname: API_HOST,
     method: req.method,
-    path: req.url,
+    path,
     headers
   }, response => {
     res.statusCode = response.statusCode || 502
