@@ -7,7 +7,7 @@
       "destination": "https://system-atlas-api.onrender.com/uploads/$1"
     },
     {
-      "source": "/(.*)",
+      "source": "/:path((?!api(?:/|$)|uploads(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]
