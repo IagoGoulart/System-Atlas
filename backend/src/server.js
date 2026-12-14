@@ -1,24 +1,22 @@
 import express from 'express'; import helmet from 'helmet'; import cors from 'cors'; import cookieParser from 'cookie-parser'
 import { env } from './config/env.js'; import { pool } from './config/database.js'; import routes from './routes/index.js'
 import { globalLimiter, originGuard } from './middlewares/security.js'; import { shield } from './middlewares/shield.js'; import { errorHandler, notFound } from './middlewares/error.js'
-const app = express(); app.disable('x-powered-by'); app.set('etag', false); app.set('trust proxy', env.TRUST_PROXY); app.use(shield) // primeiro de tudo: barra varreduras antes de gastar recursos
+import { verifyClientIp } from './middlewares/verified-client-ip.js'
+const app = express(); app.disable('x-powered-by'); app.set('etag', false); app.set('trust proxy', 0)
+app.use('/api', verifyClientIp)
+app.use(shield) // primeiro de tudo: barra varreduras antes de gastar recursos
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' }, hsts: { maxAge: 31536000, includeSubDomains: true } })); app.use((req, res, next) => { res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()'); res.setHeader('Cache-Control', 'no-store'); next() }) // cabeçalhos de segurança (HSTS, nosniff, frame, etc.)
 const authLogPaths = new Set(['/api/auth/login', '/api/auth/me', '/api/notifications'])
 app.use((req, res, next) => {
   if (!authLogPaths.has(req.path)) return next()
   const startedAt = Date.now()
-  const forwardedFor = req.get('x-forwarded-for')
-  const forwardedForEntries = forwardedFor ? forwardedFor.split(',').filter(value => value.trim()).length : 0
   res.on('finish', () => console.info(JSON.stringify({
     event: 'auth_request',
     method: req.method,
     path: req.path,
     status: res.statusCode,
     durationMs: Date.now() - startedAt,
-    trustProxy: env.TRUST_PROXY,
-    forwardedForEntries,
-    trustedIpChainEntries: req.ips.length,
-    resolvedIpDiffersFromSocket: req.ip !== req.socket.remoteAddress
+    clientIpVerified: Boolean(req.clientIp)
   })))
   next()
 })

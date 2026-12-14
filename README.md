@@ -24,7 +24,7 @@ Front-end: React + Vite (`frontend/`). Back-end: Node.js + Express + PostgreSQL 
 - Log de auditoria que o banco impede de alterar (só a Administração Máxima apaga, e a exclusão também é registrada).
 
 ## Antes de publicar na internet
-- Use HTTPS e `NODE_ENV=production`. Configure `TRUST_PROXY` com a quantidade e a cadeia reais de proxies confiáveis; não copie `1` ou `2` sem validar todos os caminhos até a API. Evite `trust proxy: true`. O backend registra apenas a contagem da cadeia e se o IP resolvido difere do socket, nunca o IP bruto nesses logs.
+- Use HTTPS e `NODE_ENV=production`. Em produção, configure o mesmo segredo aleatório de 32 bytes (64 caracteres hexadecimais) como `ATLAS_PROXY_SECRET` na Vercel e no Render. As chamadas `/api/*` passam pela função proxy da Vercel, que assina o IP de origem; o backend rejeita chamadas à API sem uma assinatura válida e não confia em `X-Forwarded-For`.
 - No banco, use o usuário limitado do bloco opcional no final de `init.sql`.
 - Faça backup do banco e mantenha as dependências atualizadas (`npm audit`).
 

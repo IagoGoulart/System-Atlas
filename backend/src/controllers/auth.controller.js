@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import crypto from 'node:crypto'; import { z } from 'zod'
 import { q, tx } from '../config/database.js'; import { env } from '../config/env.js'; import { AppError, wrap } from '../utils/http.js'; import { getHabboUser, NICK_RE } from '../utils/habbo.js'
 import { audit } from '../utils/log.js'; import { checkVpn } from '../utils/vpn.js'; import { COOKIE, loadUser } from '../middlewares/auth.js'
+const clientIp = req => req.clientIp || null
 const nick = z.string().trim().regex(NICK_RE, 'Nickname inválido.')
 const password = z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.').max(72, 'Senha muito longa.').regex(/[A-Za-z]/, 'A senha precisa ter letras.').regex(/\d/, 'A senha precisa ter números.')
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const newCode = () => 'ATLAS-' + Array.from(crypto.randomBytes(8), b => ALPHA[b % ALPHA.length]).join('')
@@ -47,12 +48,13 @@ export const login = wrap(async (req, res) => {
   const ok = await bcrypt.compare(b.password, u?.password_hash || DUMMY) // sempre compara, para não vazar se o nick existe pelo tempo de resposta
   if (!u || !ok) {
     if (u) await q("update users set failed_attempts=case when locked_until is not null and locked_until<now() then 1 else failed_attempts+1 end,locked_until=case when (case when locked_until is not null and locked_until<now() then 1 else failed_attempts+1 end)>=5 then now()+interval '15 minutes' else locked_until end where id=$1", [u.id])
-    await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,false)', [u?.id ?? null, b.nick, req.ip || null, ua]); throw new AppError(401, 'Nickname ou senha incorretos.')
+    await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,false)', [u?.id ?? null, b.nick, clientIp(req), ua]); throw new AppError(401, 'Nickname ou senha incorretos.')
   }
   if (u.status !== 'ativo') { const [code, msg] = BLOCKED[u.status]; throw new AppError(403, msg, code) }
-  await q('update users set failed_attempts=0,locked_until=null,last_login_at=now(),last_login_ip=$2 where id=$1', [u.id, req.ip || null])
-  const [log] = await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,true) returning id', [u.id, b.nick, req.ip || null, ua])
-  checkVpn(req.ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id]))
+  const ip = clientIp(req)
+  await q('update users set failed_attempts=0,locked_until=null,last_login_at=now(),last_login_ip=$2 where id=$1', [u.id, ip])
+  const [log] = await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,true) returning id', [u.id, b.nick, ip, ua])
+  if (ip) checkVpn(ip).then(v => v !== null && q('update access_logs set is_vpn=$1 where id=$2', [v, log.id]))
     .catch(error => console.error(JSON.stringify({ event: 'vpn_check_result_persist_failed', message: error.message })))
   res.cookie(COOKIE, jwt.sign({ sub: u.id, tv: u.token_version }, env.JWT_SECRET, { expiresIn: '8h', algorithm: 'HS256' }), { httpOnly: true, secure: true, sameSite: 'none', maxAge: 8 * 3600e3, path: '/' })
   res.json(await sessionUser(await loadUser(u.id)))
@@ -71,6 +73,6 @@ export const reset = wrap(async (req, res) => {
   if (p.purpose !== 'reset') throw new AppError(400, 'A recuperação expirou. Comece de novo.')
   const hash = await bcrypt.hash(b.password, 12)
   await tx(async c => { const r = await c.query('update users set password_hash=$1,token_version=token_version+1,failed_attempts=0,locked_until=null,updated_at=now() where id=$2 and token_version=$3', [hash, p.sub, p.tv]) // token de uso único
-    if (r.rowCount !== 1) throw new AppError(400, 'A recuperação expirou. Comece de novo.'); await audit(c, { req: { user: { id: p.sub }, ip: req.ip }, type: 'Segurança', action: 'Redefiniu a senha', target: String(p.sub) }) })
+    if (r.rowCount !== 1) throw new AppError(400, 'A recuperação expirou. Comece de novo.'); await audit(c, { req: { user: { id: p.sub }, clientIp: clientIp(req) }, type: 'Segurança', action: 'Redefiniu a senha', target: String(p.sub) }) })
   res.json({ ok: true })
 })
