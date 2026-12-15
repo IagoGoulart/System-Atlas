@@ -5,7 +5,6 @@ import {
   Info,
   Save,
   Trash2,
-  AlertCircle,
   RotateCcw,
   ImagePlus,
 } from "lucide-react";
@@ -29,6 +28,7 @@ function ColorField({ id, label, value, onChange, children }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
+
       <div className="row">
         <input
           type="color"
@@ -45,6 +45,7 @@ function ColorField({ id, label, value, onChange, children }) {
             cursor: "pointer",
           }}
         />
+
         <div className="input" style={{ width: 130 }}>
           <input
             id={id}
@@ -54,6 +55,7 @@ function ColorField({ id, label, value, onChange, children }) {
           />
         </div>
       </div>
+
       {children}
     </div>
   );
@@ -68,6 +70,7 @@ export default function Settings() {
         title="Configurações gerais"
         desc="Identidade visual, telas de entrada e banners disponíveis nos perfis."
       />
+
       <AsyncView loading={loading} error={error} reload={reload}>
         {data && <Form s={data} />}
       </AsyncView>
@@ -114,52 +117,77 @@ function Form({ s }) {
 
   const bannerFileInput = useRef(null);
 
-  const cp = isHex(p) ? contrast(p, "#FFFFFF") : 0;
-  const cs = isHex(sc) ? contrast(sc, "#FFFFFF") : 0;
+  // Guarda somente as URLs temporárias criadas nesta página.
+  const previewUrls = useRef({
+    logo: null,
+    bg: null,
+    fav: null,
+    banner: null,
+  });
 
-  useEffect(() => {
-    return () => {
-      [logoPreview, bgPreview, favPreview, bannerPreview].forEach((url) => {
-        if (url?.startsWith("blob:")) {
-          URL.revokeObjectURL(url);
-        }
-      });
-    };
-  }, [logoPreview, bgPreview, favPreview, bannerPreview]);
+  // Libera uma URL temporária específica.
+  const releasePreview = (key) => {
+    const url = previewUrls.current[key];
 
-  // Diagnóstico temporário da seleção de imagens.
-  const selectImage = (file, setFile, setPreview) => {
-    console.time("Seleção da imagem");
-    console.log("1. Função iniciada:", performance.now());
-
-    if (!file) {
-      console.timeEnd("Seleção da imagem");
-      return;
+    if (url) {
+      URL.revokeObjectURL(url);
+      previewUrls.current[key] = null;
     }
+  };
+
+  // Cria uma nova prévia e libera a anterior.
+  const selectImage = (file, key, setFile, setPreview) => {
+    if (!file) return;
 
     if (!file.type.startsWith("image/")) {
       toast("Selecione um arquivo de imagem válido.", "error");
-      console.timeEnd("Seleção da imagem");
       return;
     }
 
     if (file.size > 3 * 1024 * 1024) {
       toast("A imagem deve ter no máximo 3 MB.", "error");
-      console.timeEnd("Seleção da imagem");
       return;
     }
 
     const url = URL.createObjectURL(file);
 
-    console.log("2. URL criada:", performance.now());
+    releasePreview(key);
+
+    previewUrls.current[key] = url;
 
     setFile(file);
     setPreview(url);
-
-    console.timeEnd("Seleção da imagem");
   };
 
-  const removeImage = (setImage, setFile, setPreview) => {
+  // Substitui uma prévia temporária por uma URL definitiva.
+  const replacePreview = (key, setPreview, url) => {
+    releasePreview(key);
+    setPreview(url || null);
+  };
+
+  // Libera as URLs temporárias quando a página é desmontada.
+  useEffect(() => {
+    return () => {
+      Object.values(previewUrls.current).forEach((url) => {
+        if (url) {
+          URL.revokeObjectURL(url);
+        }
+      });
+
+      previewUrls.current = {
+        logo: null,
+        bg: null,
+        fav: null,
+        banner: null,
+      };
+    };
+  }, []);
+
+  const cp = isHex(p) ? contrast(p, "#FFFFFF") : 0;
+  const cs = isHex(sc) ? contrast(sc, "#FFFFFF") : 0;
+
+  const removeImage = (key, setImage, setFile, setPreview) => {
+    releasePreview(key);
     setImage(null);
     setFile(null);
     setPreview(null);
@@ -191,13 +219,15 @@ function Form({ s }) {
       setProfileBanners((current) => [...current, banner]);
       setBannerName("");
       setBannerFile(null);
-      setBannerPreview(null);
+
+      replacePreview("banner", setBannerPreview, null);
 
       if (bannerFileInput.current) {
         bannerFileInput.current.value = "";
       }
 
       await app.reload();
+
       toast("Banner adicionado à biblioteca.");
     } catch (e) {
       toast(e.message, "error");
@@ -223,6 +253,7 @@ function Form({ s }) {
       setBannerToRemove(null);
 
       await app.reload();
+
       toast("Banner removido. Quem o utilizava voltou ao banner padrão.");
     } catch (e) {
       toast(e.message, "error");
@@ -286,11 +317,12 @@ function Form({ s }) {
       setBgFile(null);
       setFavFile(null);
 
-      setLogoPreview(logoUrl);
-      setBgPreview(loginBgUrl);
-      setFavPreview(faviconUrl);
+      replacePreview("logo", setLogoPreview, logoUrl);
+      replacePreview("bg", setBgPreview, loginBgUrl);
+      replacePreview("fav", setFavPreview, faviconUrl);
 
       await app.reload();
+
       toast("Configurações salvas.");
     } catch (x) {
       toast(x.message, "error");
@@ -325,6 +357,7 @@ function Form({ s }) {
 
             <div className="field">
               <label htmlFor="t">Texto institucional</label>
+
               <textarea
                 id="t"
                 className="textarea"
@@ -335,6 +368,7 @@ function Form({ s }) {
                   setV({ ...v, institutionalText: e.target.value })
                 }
               />
+
               <span className="hint">Aparece na tela de login.</span>
             </div>
           </div>
@@ -364,6 +398,7 @@ function Form({ s }) {
                     {(v.systemName || "A").charAt(0).toUpperCase()}
                   </span>
                 )}
+
                 {v.systemName || "SYSTEM ATLAS"}
               </div>
 
@@ -371,17 +406,16 @@ function Form({ s }) {
                 <label className="btn" style={{ cursor: "pointer" }}>
                   <Upload size={16} strokeWidth={1.75} />
                   Substituir logotipo
+
                   <input
                     type="file"
                     accept="image/*"
                     hidden
                     onChange={(e) => {
-                      console.log("0. Evento change:", performance.now());
-
                       const f = e.target.files[0];
                       e.target.value = "";
 
-                      selectImage(f, setLogoFile, setLogoPreview);
+                      selectImage(f, "logo", setLogoFile, setLogoPreview);
                     }}
                   />
                 </label>
@@ -390,7 +424,12 @@ function Form({ s }) {
                   <button
                     className="btn btn-soft-red"
                     onClick={() =>
-                      removeImage(setLogo, setLogoFile, setLogoPreview)
+                      removeImage(
+                        "logo",
+                        setLogo,
+                        setLogoFile,
+                        setLogoPreview,
+                      )
                     }
                   >
                     <Trash2 size={16} strokeWidth={1.75} />
@@ -415,10 +454,20 @@ function Form({ s }) {
         <div className="field">
           <label>Favicon (ícone da aba do navegador)</label>
 
-          <div className="row" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
+          <div
+            className="row"
+            style={{
+              alignItems: "flex-start",
+              flexWrap: "wrap",
+              gap: 16,
+            }}
+          >
             <div className="fav-prev">
               {favPreview || logoPreview ? (
-                <img src={favPreview || logoPreview} alt="Prévia do favicon" />
+                <img
+                  src={favPreview || logoPreview}
+                  alt="Prévia do favicon"
+                />
               ) : (
                 <span className="meta">
                   {(v.systemName || "A").charAt(0).toUpperCase()}
@@ -431,8 +480,14 @@ function Form({ s }) {
                 {favPreview || logoPreview ? (
                   <img src={favPreview || logoPreview} alt="" />
                 ) : (
-                  <i style={{ background: isHex(p) ? p : DEF_P, borderRadius: 3 }} />
+                  <i
+                    style={{
+                      background: isHex(p) ? p : DEF_P,
+                      borderRadius: 3,
+                    }}
+                  />
                 )}
+
                 <span>{v.systemName || "SYSTEM ATLAS"}</span>
               </div>
 
@@ -440,6 +495,7 @@ function Form({ s }) {
                 <label className="btn" style={{ cursor: "pointer" }}>
                   <Upload size={16} strokeWidth={1.75} />
                   {favPreview ? "Trocar favicon" : "Enviar favicon"}
+
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/gif,image/webp"
@@ -447,7 +503,8 @@ function Form({ s }) {
                     onChange={(e) => {
                       const f = e.target.files[0];
                       e.target.value = "";
-                      selectImage(f, setFavFile, setFavPreview);
+
+                      selectImage(f, "fav", setFavFile, setFavPreview);
                     }}
                   />
                 </label>
@@ -456,7 +513,12 @@ function Form({ s }) {
                   <button
                     className="btn btn-soft-red"
                     onClick={() =>
-                      removeImage(setFav, setFavFile, setFavPreview)
+                      removeImage(
+                        "fav",
+                        setFav,
+                        setFavFile,
+                        setFavPreview,
+                      )
                     }
                   >
                     <Trash2 size={16} strokeWidth={1.75} />
@@ -481,12 +543,35 @@ function Form({ s }) {
         <h2 style={{ fontSize: 16, margin: "8px 0 12px" }}>Cores</h2>
 
         <div className="grid2">
-          <ColorField id="cp" label="Cor principal" value={p} onChange={setP}>
-            {err.p ? <span className="err">{err.p}</span> : warn(cp, 4.5) || <span className="hint">Botões, menu e destaques.</span>}
+          <ColorField
+            id="cp"
+            label="Cor principal"
+            value={p}
+            onChange={setP}
+          >
+            {err.p ? (
+              <span className="err">{err.p}</span>
+            ) : (
+              warn(cp, 4.5) || (
+                <span className="hint">Botões, menu e destaques.</span>
+              )
+            )}
           </ColorField>
 
-          <ColorField id="cs" label="Cor secundária" value={sc} onChange={setSc}>
-            {err.s ? <span className="err">{err.s}</span> : <span className="hint">Segundo destaque: gráficos, bordas ao passar o mouse e marcadores.</span>}
+          <ColorField
+            id="cs"
+            label="Cor secundária"
+            value={sc}
+            onChange={setSc}
+          >
+            {err.s ? (
+              <span className="err">{err.s}</span>
+            ) : (
+              <span className="hint">
+                Segundo destaque: gráficos, bordas ao passar o mouse e
+                marcadores.
+              </span>
+            )}
           </ColorField>
         </div>
 
@@ -500,14 +585,39 @@ function Form({ s }) {
           }}
           className="card"
         >
-          <div className="meta" style={{ marginBottom: 8 }}>Prévia</div>
+          <div className="meta" style={{ marginBottom: 8 }}>
+            Prévia
+          </div>
+
           <div className="row" style={{ flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-primary">Botão principal</button>
-            <button type="button" className="btn">Botão comum</button>
+            <button type="button" className="btn btn-primary">
+              Botão principal
+            </button>
+
+            <button type="button" className="btn">
+              Botão comum
+            </button>
+
             <span className="chip">Marcador</span>
             <span className="tag">Etiqueta</span>
-            <span style={{ width: 90, height: 10, borderRadius: 5, background: "var(--primary)" }} />
-            <span style={{ width: 60, height: 10, borderRadius: 5, background: "var(--secondary)" }} />
+
+            <span
+              style={{
+                width: 90,
+                height: 10,
+                borderRadius: 5,
+                background: "var(--primary)",
+              }}
+            />
+
+            <span
+              style={{
+                width: 60,
+                height: 10,
+                borderRadius: 5,
+                background: "var(--secondary)",
+              }}
+            />
           </div>
         </div>
 
@@ -518,7 +628,13 @@ function Form({ s }) {
         </p>
 
         <div className="row" style={{ marginBottom: 8 }}>
-          <Button icon={RotateCcw} onClick={() => { setP(DEF_P); setSc(DEF_S); }}>
+          <Button
+            icon={RotateCcw}
+            onClick={() => {
+              setP(DEF_P);
+              setSc(DEF_S);
+            }}
+          >
             Restaurar cores padrão
           </Button>
         </div>
@@ -533,11 +649,29 @@ function Form({ s }) {
           para o texto continuar legível.
         </p>
 
-        <div className="row" style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div
+          className="row"
+          style={{
+            alignItems: "flex-start",
+            flexWrap: "wrap",
+          }}
+        >
           {bgPreview ? (
-            <img src={bgPreview} alt="Fundo" style={{ width: 220, height: 124, objectFit: "cover", borderRadius: 8 }} />
+            <img
+              src={bgPreview}
+              alt="Fundo"
+              style={{
+                width: 220,
+                height: 124,
+                objectFit: "cover",
+                borderRadius: 8,
+              }}
+            />
           ) : (
-            <div className="iso" style={{ width: 220, borderRadius: 8 }}>
+            <div
+              className="iso"
+              style={{ width: 220, borderRadius: 8 }}
+            >
               <span className="meta">Sem imagem</span>
             </div>
           )}
@@ -546,6 +680,7 @@ function Form({ s }) {
             <label className="btn" style={{ cursor: "pointer" }}>
               <Upload size={16} strokeWidth={1.75} />
               {bgPreview ? "Trocar imagem" : "Enviar imagem"}
+
               <input
                 type="file"
                 accept="image/*"
@@ -553,13 +688,19 @@ function Form({ s }) {
                 onChange={(e) => {
                   const f = e.target.files[0];
                   e.target.value = "";
-                  selectImage(f, setBgFile, setBgPreview);
+
+                  selectImage(f, "bg", setBgFile, setBgPreview);
                 }}
               />
             </label>
 
             {bgPreview && (
-              <button className="btn btn-soft-red" onClick={() => removeImage(setBg, setBgFile, setBgPreview)}>
+              <button
+                className="btn btn-soft-red"
+                onClick={() =>
+                  removeImage("bg", setBg, setBgFile, setBgPreview)
+                }
+              >
                 <Trash2 size={16} strokeWidth={1.75} />
                 Remover
               </button>
@@ -569,6 +710,7 @@ function Form({ s }) {
 
         <div className="profile-banner-admin">
           <h2>Biblioteca de banners de perfil</h2>
+
           <p className="meta">
             Adicione opções estilizadas para os militares escolherem. O banner
             padrão decorado continua disponível para todos.
@@ -585,13 +727,24 @@ function Form({ s }) {
             />
 
             {bannerPreview && (
-              <img src={bannerPreview} alt="Prévia do novo banner" style={{ width: "100%", maxWidth: 320, aspectRatio: "16 / 7", objectFit: "cover", borderRadius: 8 }} />
+              <img
+                src={bannerPreview}
+                alt="Prévia do novo banner"
+                style={{
+                  width: "100%",
+                  maxWidth: 320,
+                  aspectRatio: "16 / 7",
+                  objectFit: "cover",
+                  borderRadius: 8,
+                }}
+              />
             )}
 
             <div className="profile-banner-admin-controls">
               <label className="btn" style={{ cursor: "pointer" }}>
                 <Upload size={16} strokeWidth={1.75} />
                 {bannerFile ? "Trocar imagem" : "Selecionar imagem"}
+
                 <input
                   ref={bannerFileInput}
                   type="file"
@@ -600,12 +753,24 @@ function Form({ s }) {
                   onChange={(e) => {
                     const f = e.target.files[0];
                     e.target.value = "";
-                    selectImage(f, setBannerFile, setBannerPreview);
+
+                    selectImage(
+                      f,
+                      "banner",
+                      setBannerFile,
+                      setBannerPreview,
+                    );
                   }}
                 />
               </label>
 
-              <Button variant="primary" icon={ImagePlus} loading={bannerBusy} disabled={bannerBusy} onClick={addBanner}>
+              <Button
+                variant="primary"
+                icon={ImagePlus}
+                loading={bannerBusy}
+                disabled={bannerBusy}
+                onClick={addBanner}
+              >
                 Adicionar banner
               </Button>
             </div>
@@ -620,10 +785,18 @@ function Form({ s }) {
           {profileBanners.length ? (
             <div className="profile-banner-admin-grid">
               {profileBanners.map((banner) => (
-                <article className="profile-banner-admin-card" key={banner.id}>
-                  <img src={banner.imageUrl} alt={`Prévia do banner ${banner.name}`} />
+                <article
+                  className="profile-banner-admin-card"
+                  key={banner.id}
+                >
+                  <img
+                    src={banner.imageUrl}
+                    alt={`Prévia do banner ${banner.name}`}
+                  />
+
                   <div className="profile-banner-admin-meta">
                     <strong>{banner.name}</strong>
+
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -661,17 +834,40 @@ function Form({ s }) {
           </ConfirmModal>
         </div>
 
-        <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
-          <Button variant="primary" icon={Save} loading={busy} onClick={save}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            marginTop: 16,
+          }}
+        >
+          <Button
+            variant="primary"
+            icon={Save}
+            loading={busy}
+            onClick={save}
+          >
             Salvar configurações
           </Button>
         </div>
       </section>
 
-      <aside className="card note" style={{ display: "flex", alignItems: "flex-start" }}>
-        <Info size={20} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+      <aside
+        className="card note"
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+        }}
+      >
+        <Info
+          size={20}
+          strokeWidth={1.75}
+          style={{ flexShrink: 0 }}
+        />
+
         <div>
           <strong>Como as cores funcionam</strong>
+
           <p style={{ margin: "4px 0 0" }}>
             A cor principal e a secundária valem para todo o sistema e para
             quem entrar depois de você salvar. A tipografia e as cores de
