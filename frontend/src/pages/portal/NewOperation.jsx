@@ -14,7 +14,7 @@ export default function NewOperation({ kind }) {
     <div className="layout2"><form className="card" onSubmit={submit} noValidate>
       {o.alert && <div className="alert" role="alert"><ShieldAlert size={20} strokeWidth={1.75} style={{ flexShrink: 0 }} />{o.alert}</div>}
       {fail && <div className="alert" role="alert"><AlertCircle size={20} strokeWidth={1.75} style={{ flexShrink: 0 }} />{fail}</div>}
-      <Field id="nick" label="Nickname Habbo" icon={User} value={nick} onChange={e => setNick(e.target.value)} error={err.nick} list="ppl" placeholder="Digite o nickname" hint={o.autoProfile ? 'Escolha um militar da lista ou digite o nickname de quem ainda não tem conta: o perfil é criado automaticamente.' : o.existing ? 'Escolha um militar cadastrado.' : 'O avatar é carregado automaticamente.'} />
+      <Field id="nick" label="Nickname Habbo" icon={User} value={nick} onChange={e => setNick(e.target.value)} error={err.nick} list="ppl" placeholder="Digite o nickname" hint={o.existing ? 'Escolha um militar cadastrado.' : 'O avatar é carregado automaticamente.'} />
       {o.existing && <datalist id="ppl">{(found || []).map(p => <option key={p.nick} value={p.nick} />)}</datalist>}
       {nick.trim() && <div className="row" style={{ marginBottom: 16 }}><Avatar key={nick.trim()} nick={nick.trim()} size={56} /><div><strong>{nick.trim()}</strong>{person && <div className="meta">{person.rank}</div>}</div></div>}
       {o.fields.map(([k, l, t, opts]) => t === 'textarea' ? <div className="field" key={k}><label htmlFor={k}>{l}</label><textarea id={k} rows="4" className="textarea" value={v[k] || ''} onChange={e => set(k, e.target.value)} />{err[k] && <span className="err">{err[k]}</span>}</div>

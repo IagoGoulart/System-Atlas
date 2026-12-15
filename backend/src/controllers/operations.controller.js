@@ -1,4 +1,4 @@
-import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, like, idParam } from '../utils/http.js'; import { audit, notify } from '../utils/log.js'; import { getHabboUser, NICK_RE } from '../utils/habbo.js'; import { profileFor, isCivilProfile, ALL_STATUSES, WORKING } from '../services/profiles.js'
+import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, like, idParam } from '../utils/http.js'; import { audit, notify } from '../utils/log.js'; import { getHabboUser, NICK_RE } from '../utils/habbo.js'
 export const KINDS = ['promocoes', 'rebaixamentos', 'advertencias', 'contratos', 'demissoes', 'lista-negra', 'vendas-cargos']
 const LABEL = { promocoes: 'Promoção', rebaixamentos: 'Rebaixamento', advertencias: 'Advertência', contratos: 'Contrato', demissoes: 'Demissão', 'lista-negra': 'Lista negra', 'vendas-cargos': 'Venda de cargo' }
 const nick = z.string().trim().regex(NICK_RE, 'Nickname inválido.'); const comment = z.string().trim().min(3, 'Escreva uma justificativa.').max(500)
@@ -8,39 +8,34 @@ const S = { promocoes: z.object({ nick, rank, comment }), rebaixamentos: z.objec
 const rankByName = async (c, name) => { const { rows: [r] } = await c.query('select id,name,sort_order from ranks where name=$1', [name]); if (!r) throw new AppError(400, 'Patente inválida.'); return r }
 const target = async (c, n, ok = ['ativo', 'suspenso']) => { const { rows: [t] } = await c.query('select u.id,u.nick,u.status,u.rank_id,rk.name rank,rk.sort_order from users u left join ranks rk on rk.id=u.rank_id where u.nick=$1 for update of u', [n]); if (!t || !ok.includes(t.status)) throw new AppError(404, 'Militar não encontrado.'); return t }
 // Regra de hierarquia: ninguém age sobre si mesmo, e só age sobre patente inferior (a Administração Máxima é exceção).
-const superior = (a, t) => { if (a.id === t.id) throw new AppError(403, 'Você não pode aplicar operações em si mesmo.'); if (!a.isSuper && !isCivilProfile(t) && !(a.rank_order != null && t.sort_order != null && a.rank_order > t.sort_order)) throw new AppError(403, 'Você só pode agir sobre militares de patente inferior à sua.') }
+const superior = (a, t) => { if (a.id === t.id) throw new AppError(403, 'Você não pode aplicar operações em si mesmo.'); if (!a.isSuper && !(a.rank_order != null && t.sort_order != null && a.rank_order > t.sort_order)) throw new AppError(403, 'Você só pode agir sobre militares de patente inferior à sua.') }
 const capRank = (a, nr) => { if (!a.isSuper && (a.rank_order == null || nr.sort_order >= a.rank_order)) throw new AppError(403, 'Você não pode atribuir uma patente igual ou maior que a sua.') }
 export const create = wrap(async (req, res) => {
   const kind = req.params.kind; if (!KINDS.includes(kind)) throw new AppError(404, 'Operação inexistente.')
   if (!req.user.permissions.includes(['demissoes', 'lista-negra'].includes(kind) ? 'hr.dismiss' : 'hr.operations')) throw new AppError(403, 'Você não tem permissão para isso.')
-  const b = S[kind].parse(req.body); const a = req.user
-  // Promoção e advertência para quem ainda não tem perfil criam o perfil na hora: aí o ID do Habbo é necessário. Consulta externa antes da transação.
-  const needsProfile = ['promocoes', 'advertencias'].includes(kind) && !(await q('select 1 from users where nick=$1', [b.nick])).length
-  const habbo = ['contratos', 'lista-negra'].includes(kind) || needsProfile ? await getHabboUser(b.nick) : null
-  if ((kind === 'contratos' || needsProfile) && !habbo) throw new AppError(404, 'Não encontramos esse nickname no Habbo.')
+  const b = S[kind].parse(req.body); const a = req.user; const habbo = ['contratos', 'lista-negra'].includes(kind) ? await getHabboUser(b.nick) : null // consulta externa antes da transação
+  if (kind === 'contratos' && !habbo) throw new AppError(404, 'Não encontramos esse nickname no Habbo.')
   const rec = await tx(async c => {
     let t = null, detail, extra = {}, label = null, msg = null, fromRank = null, toRank = null
-    if (kind === 'promocoes' || kind === 'rebaixamentos') { const up = kind === 'promocoes'; t = await profileFor(c, b.nick, habbo, { create: up, ok: WORKING }); superior(a, t); const nr = await rankByName(c, b.rank)
-      const civil = isCivilProfile(t) // perfil sem conta e sem patente: a 1ª promoção define a patente (de "Civil" para a nova)
-      if (t.sort_order == null && !(civil && up)) throw new AppError(409, 'O militar ainda não tem patente.')
-      if (!civil && (up ? nr.sort_order <= t.sort_order : nr.sort_order >= t.sort_order)) throw new AppError(400, up ? 'A nova patente precisa ser maior que a atual.' : 'A nova patente precisa ser menor que a atual.')
-      if (up) capRank(a, nr); await c.query('update users set rank_id=$1,updated_at=now() where id=$2', [nr.id, t.id]); fromRank = t.rank_id; toRank = nr.id; detail = `${t.rank ?? 'Civil'} → ${nr.name}`; label = nr.name; msg = up ? `Você foi promovido a ${nr.name}.` : `Você foi rebaixado para ${nr.name}.` }
-    else if (kind === 'advertencias') { t = await profileFor(c, b.nick, habbo, { create: true, ok: WORKING }); superior(a, t); detail = `Advertência ${b.type.toLowerCase()}`; extra = { Tipo: b.type }; label = t.rank ?? 'Civil'; msg = 'Você recebeu uma advertência.' }
+    if (kind === 'promocoes' || kind === 'rebaixamentos') { t = await target(c, b.nick); superior(a, t); const nr = await rankByName(c, b.rank); const up = kind === 'promocoes'
+      if (t.sort_order == null) throw new AppError(409, 'O militar ainda não tem patente.')
+      if (up ? nr.sort_order <= t.sort_order : nr.sort_order >= t.sort_order) throw new AppError(400, up ? 'A nova patente precisa ser maior que a atual.' : 'A nova patente precisa ser menor que a atual.')
+      if (up) capRank(a, nr); await c.query('update users set rank_id=$1,updated_at=now() where id=$2', [nr.id, t.id]); fromRank = t.rank_id; toRank = nr.id; detail = `${t.rank} → ${nr.name}`; label = nr.name; msg = up ? `Você foi promovido a ${nr.name}.` : `Você foi rebaixado para ${nr.name}.` }
+    else if (kind === 'advertencias') { t = await target(c, b.nick); superior(a, t); detail = `Advertência ${b.type.toLowerCase()}`; extra = { Tipo: b.type }; label = t.rank; msg = 'Você recebeu uma advertência.' }
     else if (kind === 'demissoes') { t = await target(c, b.nick); superior(a, t); await c.query("update users set status='desligado',status_reason=$1,status_changed_at=now(),status_changed_by=$2,token_version=token_version+1,updated_at=now() where id=$3", [b.comment, a.id, t.id]); await c.query('delete from user_divisions where user_id=$1', [t.id]); detail = 'Demissão com bloqueio de acesso'; label = t.rank }
-    else if (kind === 'lista-negra') { // com o ID do Habbo: usa o perfil que já existe ou cria um perfil bloqueado. Sem ID (API fora do ar): só a lista negra, como antes.
-      const x = habbo ? await profileFor(c, b.nick, habbo, { create: true, ok: ALL_STATUSES }) : await profileFor(c, b.nick, null, { ok: ALL_STATUSES }).catch(e => { if (e.status === 404) return null; throw e })
+    else if (kind === 'lista-negra') { const { rows: [x] } = await c.query('select u.id,u.nick,u.status,rk.name rank,rk.sort_order from users u left join ranks rk on rk.id=u.rank_id where u.nick=$1 for update of u', [b.nick])
       if (x) { superior(a, x); await c.query("update users set status='bloqueado',status_reason=$1,status_changed_at=now(),status_changed_by=$2,token_version=token_version+1,updated_at=now() where id=$3", [b.comment, a.id, x.id]); t = x }
       await c.query('insert into blacklist(nick,habbo_unique_id,reason,created_by) values($1,$2,$3,$4) on conflict (nick) do update set active=true,reason=excluded.reason', [b.nick, habbo?.uniqueId ?? null, b.comment, a.id]); detail = 'Inclusão na lista negra'; label = t?.rank ?? 'Civil' }
     else if (kind === 'contratos') { const { rows: found } = await c.query('select id,nick,status from users where nick=$1 or habbo_unique_id=$2 for update', [b.nick, habbo.uniqueId]); const ex = found[0]
+      if (found.some(x => x.status !== 'pendente')) throw new AppError(409, 'Esse nickname já tem cadastro.') // quem já se cadastrou e aguarda aprovação ainda pode ser contratado
       const bl = await c.query('select 1 from blacklist where active and (nick=$1 or habbo_unique_id=$2)', [b.nick, habbo.uniqueId]); if (bl.rowCount) throw new AppError(403, 'Esse nickname está na lista negra.')
-      if (found.some(x => !['pendente', 'sem_conta'].includes(x.status))) throw new AppError(409, 'Esse nickname já tem cadastro.') // quem aguarda aprovação ou só tem perfil (sem conta) ainda pode ser contratado
-      const open = await c.query("select 1 from operations o left join users u on u.id=o.target_user_id where o.kind='contratos' and o.annulled_at is null and o.target_habbo_id=$1 and (o.target_user_id is null or u.status in ('pendente','sem_conta'))", [habbo.uniqueId]); if (open.rowCount) throw new AppError(409, 'Já existe um contrato ativo para essa pessoa. Anule-o antes de registrar outro.')
+      const open = await c.query("select 1 from operations o left join users u on u.id=o.target_user_id where o.kind='contratos' and o.annulled_at is null and o.target_habbo_id=$1 and (o.target_user_id is null or u.status='pendente')", [habbo.uniqueId]); if (open.rowCount) throw new AppError(409, 'Já existe um contrato ativo para essa pessoa. Anule-o antes de registrar outro.')
       const nr = await rankByName(c, b.rank); capRank(a, nr); if (ex) t = { id: ex.id, nick: ex.nick, status: ex.status }; toRank = nr.id; detail = `Contratado como ${nr.name}`; extra = { 'Patente inicial': nr.name }; label = 'Civil'
-      msg = ex?.status === 'pendente' ? `Você foi contratado como ${nr.name}. Quando seu cadastro for aprovado, você entra com essa patente.` : null }
+      msg = ex ? `Você foi contratado como ${nr.name}. Quando seu cadastro for aprovado, você entra com essa patente.` : null }
     else { detail = `Cargo vendido: ${b.role}`; extra = { Nome: b.name, Preço: b.price }; label = 'Civil' }
     const { rows: [o] } = await c.query('insert into operations(kind,target_user_id,target_nick,target_habbo_id,target_rank_label,detail,comment,extra,created_by,from_rank_id,to_rank_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id,created_at', [kind, t?.id ?? null, t?.nick ?? b.nick, habbo?.uniqueId ?? null, label, detail, b.comment, JSON.stringify(extra), a.id, fromRank, toRank])
     await audit(c, { req, type: LABEL[kind], action: `Registrou ${LABEL[kind].toLowerCase()}`, target: t?.nick ?? b.nick, before: t ? { rank: t.rank, status: t.status } : null, after: { detail } })
-    if (t && msg && t.status !== 'sem_conta') await notify(c, t.id, msg, '/militares/' + encodeURIComponent(t.nick)); return o })
+    if (t && msg) await notify(c, t.id, msg, '/militares/' + encodeURIComponent(t.nick)); return o })
   res.status(201).json({ id: rec.id, at: rec.created_at })
 })
 export const list = wrap(async (req, res) => { const kind = req.params.kind; if (!KINDS.includes(kind)) throw new AppError(404, 'Operação inexistente.')
@@ -59,7 +54,7 @@ export const annul = wrap(async (req, res) => {
     if (t && (o.kind === 'promocoes' || o.kind === 'rebaixamentos')) { if (t.rank_id !== o.to_rank_id) throw new AppError(409, 'A patente do militar mudou depois desta operação. Anule primeiro as operações mais recentes.'); await c.query('update users set rank_id=$1,updated_at=now() where id=$2', [o.from_rank_id, t.id]) }
     if (t && o.kind === 'demissoes' && t.status === 'desligado') { await c.query("update users set status='ativo',status_reason=null,status_changed_at=now(),status_changed_by=$1,token_version=token_version+1,updated_at=now() where id=$2", [req.user.id, t.id]); notes.push('O militar voltou como ativo, mas sem divisão: coloque-o de volta nas divisões.') }
     if (o.kind === 'contratos' && t && t.status !== 'pendente') notes.push('O contrato foi anulado, mas a patente que a pessoa já recebeu continua. Ajuste com uma promoção ou rebaixamento, se precisar.')
-    if (o.kind === 'lista-negra') { await c.query('update blacklist set active=false where nick=$1', [o.target_nick]); if (t && t.status === 'bloqueado' && t.status_reason === o.comment) await c.query("update users set status=case when password_hash is null then 'sem_conta' else 'ativo' end,status_reason=null,status_changed_at=now(),status_changed_by=$1,token_version=token_version+1,updated_at=now() where id=$2", [req.user.id, t.id]); else if (t) notes.push('A conta continua bloqueada por outro motivo.') }
+    if (o.kind === 'lista-negra') { await c.query('update blacklist set active=false where nick=$1', [o.target_nick]); if (t && t.status === 'bloqueado' && t.status_reason === o.comment) await c.query("update users set status='ativo',status_reason=null,status_changed_at=now(),status_changed_by=$1,token_version=token_version+1,updated_at=now() where id=$2", [req.user.id, t.id]); else if (t) notes.push('A conta continua bloqueada por outro motivo.') }
     await c.query('update operations set annulled_at=now(),annulled_by=$1,annul_reason=$2 where id=$3', [req.user.id, b.reason, id])
     await audit(c, { req, type: 'Anulação', action: `Anulou ${LABEL[o.kind].toLowerCase()}`, target: o.target_nick, before: { detail: o.detail }, after: { motivo: b.reason } })
     if (t) await notify(c, t.id, 'Uma operação registrada sobre você foi anulada.', '/militares/' + encodeURIComponent(t.nick)) })

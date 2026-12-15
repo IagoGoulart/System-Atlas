@@ -1,8 +1,8 @@
 import { z } from 'zod'; import { q } from '../config/database.js'; import { AppError, wrap, like, idParam } from '../utils/http.js'
 import { isKnownProxyIpSql } from '../utils/proxy-ip.js'
 // Lista de membros do Dashboard, com dados PRIVADOS (IP, datas, quem aprovou). Exige a permissão "admin.members".
-// Mostra ativos, suspensos, bloqueados, desligados e perfis sem conta (criados por promoção, advertência ou lista negra). Pendentes e recusados ficam só em Solicitações.
-const STATUS = ['ativo', 'suspenso', 'bloqueado', 'desligado', 'sem_conta']; const IN = "('ativo','suspenso','bloqueado','desligado','sem_conta')"; const PAGE = 20
+// Mostra ativos, suspensos, bloqueados e desligados. Pendentes e recusados ficam só em Solicitações.
+const STATUS = ['ativo', 'suspenso', 'bloqueado', 'desligado']; const IN = "('ativo','suspenso','bloqueado','desligado')"; const PAGE = 20
 const BASE = `select u.id,u.nick,u.real_name name,u.status,rk.name rank,dv.division,dv.role "divisionRole",u.created_at "createdAt",to_char(u.joined_at,'DD/MM/YYYY') joined,u.approved_at "approvedAt",ab.nick "approvedBy",
     u.last_login_at "lastLoginAt",case when ${isKnownProxyIpSql('u.last_login_ip')} then null else host(u.last_login_ip) end "lastIp",coalesce(st.ips,0) "ipCount",coalesce(st.vpn,false) vpn,coalesce(sh.n,0) "sharedWith",
     u.status_reason "statusReason",u.status_changed_at "statusChangedAt",sb.nick "statusBy",u.failed_attempts "failedAttempts",u.locked_until "lockedUntil",

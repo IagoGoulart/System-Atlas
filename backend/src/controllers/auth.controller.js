@@ -20,14 +20,9 @@ export const register = wrap(async (req, res) => {
   const [bl] = await q('select 1 from blacklist where active and (nick=$1 or habbo_unique_id=$2)', [b.nick, habbo.uniqueId]); if (bl) throw new AppError(403, 'Não foi possível concluir o cadastro.')
   const hash = await bcrypt.hash(b.password, 12); const code = newCode()
   await tx(async c => {
-    const { rows: found } = await c.query(`select id,habbo_unique_id,(status='pendente' and habbo_verified_at is null and updated_at<now()-interval '30 minutes') or (status='recusado' and status_changed_at<now()-interval '7 days') can_retry,
-      status='sem_conta' and not (status_reason='Cadastro recusado' and status_changed_at>now()-interval '7 days') can_claim from users where nick=$1 or habbo_unique_id=$2 for update`, [habbo.name, habbo.uniqueId])
-    const ex = found[0]; let id
-    // O vínculo é pelo ID do Habbo (o nick pode mudar). Nick de uma pessoa e ID de outra = conflito: nunca mexe no cadastro alheio.
-    if (found.length > 1 || (ex && ex.habbo_unique_id !== habbo.uniqueId)) throw new AppError(409, 'Já existe um cadastro para este nickname.')
+    const { rows: [ex] } = await c.query(`select id,(status='pendente' and habbo_verified_at is null and updated_at<now()-interval '30 minutes') or (status='recusado' and status_changed_at<now()-interval '7 days') can_retry from users where nick=$1 or habbo_unique_id=$2 for update`, [habbo.name, habbo.uniqueId])
+    let id
     if (!ex) id = (await c.query("insert into users(nick,habbo_unique_id,password_hash,status) values($1,$2,$3,'pendente') returning id", [habbo.name, habbo.uniqueId, hash])).rows[0].id
-    else if (ex.can_claim) { id = ex.id // perfil criado por uma operação (sem conta): continua 'sem_conta' até a missão ser confirmada; o histórico fica no mesmo perfil
-      await c.query("update users set password_hash=$1,nick=$3,habbo_verified_at=null,updated_at=now() where id=$2", [hash, id, habbo.name]) }
     else if (ex.can_retry) { id = ex.id; await c.query("update users set password_hash=$1,status='pendente',habbo_verified_at=null,updated_at=now() where id=$2", [hash, id]) }
     else throw new AppError(409, 'Já existe um cadastro para este nickname.')
     await c.query("delete from verification_codes where user_id=$1 and purpose='cadastro'", [id])
@@ -43,14 +38,14 @@ export const verify = wrap(async (req, res) => {
   await q('update verification_codes set attempts=attempts+1 where id=$1', [row.id])
   const habbo = await getHabboUser(b.nick); if (!habbo || habbo.uniqueId !== u.habbo_unique_id || !habbo.motto.includes(row.code)) throw new AppError(400, NO_CODE)
   await q('update verification_codes set used_at=now() where id=$1', [row.id])
-  if (b.purpose === 'cadastro') { await q("update users set habbo_verified_at=now(),status=case when status='sem_conta' then 'pendente' else status end,updated_at=now() where id=$1", [u.id]); return res.json({ ok: true }) }
+  if (b.purpose === 'cadastro') { await q('update users set habbo_verified_at=now(),updated_at=now() where id=$1', [u.id]); return res.json({ ok: true }) }
   res.json({ ok: true, resetToken: jwt.sign({ sub: u.id, purpose: 'reset', tv: u.token_version }, env.JWT_SECRET, { expiresIn: '10m', algorithm: 'HS256' }) })
 })
 export const login = wrap(async (req, res) => {
   const b = z.object({ nick, password: z.string().min(1).max(72) }).parse(req.body); const ua = (req.get('user-agent') || '').slice(0, 200)
   const [u] = await q('select id,password_hash,status,locked_until,token_version from users where nick=$1', [b.nick])
   if (u?.locked_until && u.locked_until > new Date()) throw new AppError(429, 'Muitas tentativas. Tente novamente em alguns minutos.')
-  const ok = (await bcrypt.compare(b.password, u?.password_hash || DUMMY)) && u?.status !== 'sem_conta' // sempre compara (tempo igual); perfil sem conta responde como senha errada
+  const ok = await bcrypt.compare(b.password, u?.password_hash || DUMMY) // sempre compara, para não vazar se o nick existe pelo tempo de resposta
   if (!u || !ok) {
     if (u) await q("update users set failed_attempts=case when locked_until is not null and locked_until<now() then 1 else failed_attempts+1 end,locked_until=case when (case when locked_until is not null and locked_until<now() then 1 else failed_attempts+1 end)>=5 then now()+interval '15 minutes' else locked_until end where id=$1", [u.id])
     await q('insert into access_logs(user_id,nick,ip,user_agent,success) values($1,$2,$3,$4,false)', [u?.id ?? null, b.nick, clientIp(req), ua]); throw new AppError(401, 'Nickname ou senha incorretos.')

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'; import test from 'node:test'; import { spawnSync } from 'node:child_process'
-const base = { PATH: process.env.PATH, DOTENV_CONFIG_PATH: '/arquivo-inexistente.env', // ignora o .env real da pasta: o teste só vale com as variáveis abaixo
-   DATABASE_URL: 'postgres://x:x@localhost/x', JWT_SECRET: 'j'.repeat(40), FRONTEND_URL: 'https://atlas.example.com/' }
+const base = { PATH: process.env.PATH, DATABASE_URL: 'postgres://x:x@localhost/x', JWT_SECRET: 'j'.repeat(40), FRONTEND_URL: 'https://atlas.example.com/' }
 const load = extra => spawnSync(process.execPath, ['--input-type=module', '-e', "const { env, cloudinaryConfigured } = await import('./src/config/env.js'); console.log(JSON.stringify({ f: env.FRONTEND_URL, c: cloudinaryConfigured, folder: env.CLOUDINARY_FOLDER, p: env.ATLAS_PROXY_SECRET ?? null }))"], { env: { ...base, ...extra }, cwd: new URL('..', import.meta.url), encoding: 'utf8' })
 const CLD = { CLOUDINARY_CLOUD_NAME: 'raimvu5c', CLOUDINARY_API_KEY: '123456789012345', CLOUDINARY_API_SECRET: 'segredo-ficticio' }
 test('desenvolvimento: .env.example em branco (ATLAS_PROXY_SECRET= e Cloudinary vazio) inicia; barra final da URL é removida', () => { const r = load({ NODE_ENV: 'development', ATLAS_PROXY_SECRET: '', CLOUDINARY_API_KEY: '', SHIELD: '', VPN_CHECK_URL: '' }); assert.equal(r.status, 0, r.stderr); const o = JSON.parse(r.stdout); assert.equal(o.f, 'https://atlas.example.com'); assert.equal(o.c, false); assert.equal(o.folder, 'system-atlas') })

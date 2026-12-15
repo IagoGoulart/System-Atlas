@@ -35,7 +35,6 @@ const STATUS = {
   suspenso: ['amber', 'Suspenso'],
   desligado: ['red', 'Desligado'],
   bloqueado: ['red', 'Bloqueado'],
-  sem_conta: ['gray', 'Não cadastrado'],
 }
 const CAREER_EVENTS = new Set(['join', 'promotion', 'demotion', 'lesson'])
 
@@ -155,13 +154,6 @@ export default function Profile() {
               </div>
               <div className="profile-hero-avatar"><Avatar nick={profile.nick} variant="full" /></div>
             </section>
-
-            {profile.status === 'sem_conta' && (
-              <div className="card" role="note" style={{ marginBottom: 16 }}>
-                <strong>Perfil sem conta no System Atlas.</strong>
-                <p className="meta" style={{ margin: '4px 0 0' }}>Este perfil foi criado a partir de um registro da corporação. Quando {profile.nick} criar a conta, ela será vinculada a este perfil e todo o histórico abaixo será mantido.</p>
-              </div>
-            )}
 
             <div className="profile-metrics">
               {[
