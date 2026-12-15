@@ -705,6 +705,12 @@ export default function Finance() {
 }
 
 function ExpenseRow({ expense, onEdit, onCancel }) {
+  console.log(
+  '[ExpenseRow]',
+  expense.id,
+  expense.occurredOn,
+  formatDate(expense.occurredOn)
+);
   const cash = Number(expense.cashCents) || 0
   const coins = Number(expense.coins) || 0
   const cancelled = !!expense.cancelledAt
