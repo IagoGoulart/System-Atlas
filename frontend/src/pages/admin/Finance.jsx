@@ -45,33 +45,34 @@ function centsInput(value) {
 
 /**
  * Converte datas da API para uma data local válida.
- * Aceita YYYY-MM-DD e ISO completo.
+ * Aceita YYYY-MM-DD, ISO completo, instância de Date ou timestamp numérico.
  * Retorna null quando a data está ausente ou inválida.
  */
 function localDate(value) {
-  if (value == null || value === '') {
-    console.error('[Finance] Data ausente:', value)
-    return null
+  if (value == null || value === '') return null
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate())
+  }
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const parsed = new Date(value)
+    return Number.isNaN(parsed.getTime())
+      ? null
+      : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
   }
 
   const normalized = String(value).trim().slice(0, 10)
-
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-    console.error('[Finance] Formato de data inválido:', value)
-    return null
-  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return null
 
   const [year, month, day] = normalized.split('-').map(Number)
-
   const date = new Date(year, month - 1, day)
 
-  // Confere se o JavaScript não ajustou automaticamente uma data impossível.
   if (
     date.getFullYear() !== year ||
     date.getMonth() !== month - 1 ||
     date.getDate() !== day
   ) {
-    console.error('[Finance] Data inválida:', value)
     return null
   }
 
@@ -80,7 +81,6 @@ function localDate(value) {
 
 function dateInputValue(value) {
   const date = localDate(value)
-
   if (!date) return today()
 
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -88,7 +88,6 @@ function dateInputValue(value) {
 
 function periodLabel(value, groupBy) {
   const date = localDate(value)
-
   if (!date) return '—'
 
   if (groupBy === 'month') {
@@ -100,10 +99,7 @@ function periodLabel(value, groupBy) {
 
 function formatDate(value) {
   const date = localDate(value)
-
-  return date
-    ? date.toLocaleDateString('pt-BR')
-    : '—'
+  return date ? date.toLocaleDateString('pt-BR') : '—'
 }
 
 const periodDescription = {
@@ -120,7 +116,6 @@ const comparisonDescription = {
 
 function today() {
   const date = new Date()
-
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
@@ -155,7 +150,6 @@ function Change({ current, previous, label }) {
 
 function BudgetLine({ label, spent, limit, formatter }) {
   const total = Number(limit) || 0
-
   if (!total) return null
 
   const used = Number(spent) || 0
@@ -260,7 +254,6 @@ export default function Finance() {
   const summaryApi = useApi(`/finance/summary?groupBy=${groupBy}`)
 
   const expenseQuery = new URLSearchParams({ page: String(page) })
-
   if (category !== 'all') expenseQuery.set('category', category)
   if (debouncedBuyer) expenseQuery.set('buyer', debouncedBuyer)
 
@@ -286,7 +279,6 @@ export default function Finance() {
 
   const exportCsv = async () => {
     const query = new URLSearchParams({ groupBy })
-
     if (category !== 'all') query.set('category', category)
     if (buyerFilter.trim()) query.set('buyer', buyerFilter.trim())
 
@@ -297,7 +289,6 @@ export default function Finance() {
         `/finance/expenses/export?${query.toString()}`,
         `finance-${groupBy}-${today()}.csv`
       )
-
       toast('CSV exportado.')
     } catch (error) {
       toast(error.message, 'error')
@@ -581,11 +572,8 @@ export default function Finance() {
                     ]}
                     value={category === 'all' ? 'Todos os motivos' : categoryLabel(category)}
                     onChange={value => {
-                      setCategory(
-                        value === 'Todos os motivos'
-                          ? 'all'
-                          : CATEGORIES.find(item => item.label === value).id
-                      )
+                      const found = CATEGORIES.find(item => item.label === value)
+                      setCategory(value === 'Todos os motivos' || !found ? 'all' : found.id)
                       setPage(1)
                     }}
                   />
@@ -624,7 +612,7 @@ export default function Finance() {
                 error={expensesApi.error}
                 reload={expensesApi.reload}
               >
-                {expensesApi.data?.items.length
+                {expensesApi.data?.items?.length
                   ? (
                     <div className="scroll-x">
                       <table className="tbl finance-table">
@@ -705,12 +693,6 @@ export default function Finance() {
 }
 
 function ExpenseRow({ expense, onEdit, onCancel }) {
-  console.log(
-  '[ExpenseRow]',
-  expense.id,
-  expense.occurredOn,
-  formatDate(expense.occurredOn)
-);
   const cash = Number(expense.cashCents) || 0
   const coins = Number(expense.coins) || 0
   const cancelled = !!expense.cancelledAt
@@ -861,7 +843,7 @@ function ExpenseModal({ mode, expense, onClose, onSaved }) {
     }
   }
 
-  const selectedCategory = CATEGORIES.find(item => item.id === category)
+  const selectedCategory = CATEGORIES.find(item => item.id === category) || CATEGORIES[0]
 
   return (
     <Modal
@@ -898,7 +880,10 @@ function ExpenseModal({ mode, expense, onClose, onSaved }) {
           label="Motivo do gasto"
           options={CATEGORIES.map(item => item.label)}
           value={selectedCategory.label}
-          onChange={value => setCategory(CATEGORIES.find(item => item.label === value).id)}
+          onChange={value => {
+            const found = CATEGORIES.find(item => item.label === value)
+            if (found) setCategory(found.id)
+          }}
         />
 
         <Field
