@@ -113,6 +113,11 @@ export async function downloadFile(path, filename) {
 
 // Envia uma imagem para o servidor e devolve o endereço salvo.
 export async function uploadImage(file) {
+  window.dispatchEvent(new Event('atlas:upload-start'));
+  try { return await sendImage(file); } finally { window.dispatchEvent(new Event('atlas:upload-end')); }
+}
+
+async function sendImage(file) {
   const fd = new FormData();
   fd.append('file', file);
 

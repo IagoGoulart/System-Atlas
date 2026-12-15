@@ -13,6 +13,7 @@ import {
   TrendingUp,
   UserSearch,
   UserX,
+  Tag,
 } from 'lucide-react'
 import { Avatar, Badge, Breadcrumb, Button, CopyButton, Empty, Modal, Tabs, useToast } from '../../components/ui/index.js'
 import AsyncView from '../../components/AsyncView.jsx'
@@ -29,6 +30,7 @@ const EVENT_TYPES = {
   join: ['green', BadgeCheck, 'Ingresso'],
   lesson: ['blue', GraduationCap, 'Formação'],
   contract: ['blue', FileSignature, 'Contrato'],
+  sale: ['blue', Tag, 'Venda de cargo'],
 }
 const STATUS = {
   ativo: ['green', 'Ativo'],
@@ -36,7 +38,7 @@ const STATUS = {
   desligado: ['red', 'Desligado'],
   bloqueado: ['red', 'Bloqueado'],
 }
-const CAREER_EVENTS = new Set(['join', 'promotion', 'demotion', 'lesson'])
+const CAREER_EVENTS = new Set(['join', 'promotion', 'demotion', 'lesson', 'sale'])
 
 function HistoryTimeline({ events, emptyTitle, emptyText }) {
   if (!events.length) return <Empty icon={GraduationCap} title={emptyTitle} text={emptyText} />

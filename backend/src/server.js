@@ -1,4 +1,4 @@
-import { env } from './config/env.js'; import { pool } from './config/database.js'; import { createApp } from './app.js'; import { media } from './services/media.js'
+import { env } from './config/env.js'; import { pool } from './config/database.js'; import { createApp } from './app.js'; import { media, cloudinaryDriver } from './services/media.js'
 const app = createApp()
 const server = app.listen(env.PORT, () => console.log(`API SYSTEM ATLAS na porta ${env.PORT}`))
 server.headersTimeout = 15000; server.requestTimeout = 30000; server.keepAliveTimeout = 5000; server.maxHeadersCount = 50 // corta conexões lentas (ataque slowloris)
@@ -26,4 +26,5 @@ const mediaMaintenance = async () => {
 setTimeout(() => { void mediaMaintenance() }, 60e3).unref()
 const mediaMaintenanceTimer = setInterval(() => { void mediaMaintenance() }, 6 * 60 * 60 * 1000)
 mediaMaintenanceTimer.unref()
+if (media.enabled) void cloudinaryDriver?.warm?.() // carrega o SDK do Cloudinary no boot (o primeiro upload não paga o import)
 const stop = () => { clearInterval(accessLogRetentionTimer); clearInterval(mediaMaintenanceTimer); server.close(() => pool.end().then(() => process.exit(0))) }; process.on('SIGTERM', stop); process.on('SIGINT', stop)

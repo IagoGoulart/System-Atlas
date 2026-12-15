@@ -6,6 +6,8 @@ import https from 'node:https'
 const API_HOST = 'system-atlas-api.onrender.com'
 const ROUTE_QUERY_PARAM = '__atlas_path'
 const SECRET_PATTERN = /^[a-f\d]{64}$/i
+// Reaproveita a conexão TLS com a API entre requisições (sem isso, cada chamada refaz o handshake: ~200-600 ms)
+const agent = new https.Agent({ keepAlive: true, maxSockets: 20, keepAliveMsecs: 30000 })
 
 // Somente cabeçalhos necessários para a comunicação com a API.
 const ALLOWED_HEADERS = [
@@ -104,6 +106,7 @@ export default function handler(req, res) {
   headers['x-atlas-signature'] = signature
 
   const upstream = https.request({
+    agent,
     hostname: API_HOST,
     method: req.method,
     path,

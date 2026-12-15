@@ -1,6 +1,6 @@
 import { Home, FileText, Terminal, Users, Search, UserSearch, TrendingUp, TrendingDown, AlertTriangle, FileSignature, UserX, Ban, Tag, LayoutDashboard,
   Gauge, Inbox, UserCog, ShieldAlert, Layers, KeyRound, ScrollText, Settings, CalendarClock, GraduationCap, Coins } from 'lucide-react'
-// TODO(estagiário): filtrar itens pelo array `permissions` do usuário logado (campo `perm`). Sem permissão = item não aparece.
+// Itens com `perm` só aparecem para quem tem a permissão (filtro feito em PortalLayout e AdminLayout).
 export const portalNav = [
   { group:'INÍCIO', items:[{ to:'/', label:'Home', icon:Home }] },
   { group:'INSTITUCIONAL', items:[{ to:'/documentos', label:'Documentos', icon:FileText },{ to:'/scripts', label:'Scripts', icon:Terminal, perm:'scripts.view' },{ to:'/divisoes', label:'Divisões', icon:Users }] },
@@ -12,7 +12,7 @@ export const portalNav = [
 export const adminNav = [
   { to:'/admin', label:'Visão Geral', icon:Gauge, perm:'admin.dashboard' },
   { to:'/financeiro', label:'Finanças', icon:Coins, perm:'admin.finance' },
-  { to:'/admin/solicitacoes', label:'Solicitações Pendentes', icon:Inbox, perm:'admin.requests', count:7 },
+  { to:'/admin/solicitacoes', label:'Solicitações Pendentes', icon:Inbox, perm:'admin.requests' },
   { to:'/admin/membros', label:'Membros', icon:UserCog, perm:'admin.members' },
   { to:'/admin/seguranca', label:'Segurança & Monitoramento', icon:ShieldAlert, perm:'admin.security' },
   { to:'/admin/hierarquia', label:'Hierarquia & Patentes', icon:Layers, perm:'admin.ranks' },

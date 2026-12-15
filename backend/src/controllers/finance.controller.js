@@ -91,7 +91,7 @@ const expenseFilters = z.object({
   buyer: z.string().trim().max(30).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1)
 })
-const expenseListQuery = `select e.id,e.category,e.buyer_nick "buyerNick",e.occurred_on "occurredOn",
+const expenseListQuery = `select e.id,e.category,e.buyer_nick "buyerNick",to_char(e.occurred_on,'YYYY-MM-DD') "occurredOn",
     e.cash_cents "cashCents",e.coins,e.note,a.nick "createdBy",e.created_at "createdAt",
     e.cancelled_at "cancelledAt",e.cancel_reason "cancelReason",c.nick "cancelledBy"
   from finance_expenses e
@@ -171,7 +171,7 @@ export const updateExpense = wrap(async (req, res) => {
     [body.category, body.buyerNick, body.occurredOn, body.amountCents, body.coins, body.note, id])
     await audit(c, {
       req, type: 'Financeiro', action: 'Corrigiu despesa', target: body.buyerNick,
-      before: { category: before.category, buyerNick: before.buyer_nick, occurredOn: before.occurred_on, amountCents: before.cash_cents, coins: before.coins, note: before.note },
+      before: { category: before.category, buyerNick: before.buyer_nick, occurredOn: before.occurred_on instanceof Date ? before.occurred_on.toISOString().slice(0, 10) : before.occurred_on, amountCents: before.cash_cents, coins: before.coins, note: before.note },
       after: { ...body, id }
     })
   })

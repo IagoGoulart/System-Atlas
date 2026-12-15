@@ -27,6 +27,7 @@ export function createCloudinaryDriver({ cloudName, apiKey, apiSecret }) {
         stream.end(buffer)
       })
     },
+    warm: () => load().catch(() => {}),
     async destroy(publicId) { const cld = await load(); return cld.uploader.destroy(publicId, { resource_type: 'image', type: 'upload', invalidate: true }) }
   }
 }
@@ -71,8 +72,9 @@ export function createMediaService({ db, driver, urls = mediaUrls, folder = env.
       if (!buffer?.length) throw new AppError(400, 'Envie uma imagem.')
       if (buffer.length > MAX_UPLOAD_BYTES) throw new AppError(413, 'Imagem muito grande (máximo 3 MB).')
       if (!detectImageType(buffer)) throw new AppError(400, 'Formato não permitido. Use PNG, JPG, GIF ou WEBP.')
-      const name = crypto.randomBytes(16).toString('hex'); let res
+      const name = crypto.randomBytes(16).toString('hex'); let res; const t0 = Date.now()
       try { res = await driver.upload(buffer, { folder, publicId: name }) } catch (e) { throw mapUploadError(e) }
+      const cloudinaryMs = Date.now() - t0 // se este número for ~4-5 s, o gargalo é o Cloudinary (rede/região ou transformação), não o seu código
       const expectedId = `${folder}/${name}`
       if (res?.public_id !== expectedId || urls.publicIdFromUrl(res?.secure_url) !== expectedId) { // resposta inesperada: não guarda nada e limpa o que foi criado
         log('error', 'media_upload_unexpected_response', { expectedId, got: String(res?.public_id).slice(0, 120) }); if (res?.public_id === expectedId) await destroyAsset(expectedId)
@@ -80,6 +82,7 @@ export function createMediaService({ db, driver, urls = mediaUrls, folder = env.
       }
       try { await db.query('insert into media_files(public_id,url,format,bytes,width,height,uploaded_by) values($1,$2,$3,$4,$5,$6,$7)', [expectedId, res.secure_url, res.format ?? null, res.bytes ?? null, res.width ?? null, res.height ?? null, userId ?? null]) }
       catch (e) { await destroyAsset(expectedId); throw e } // o banco falhou: não deixa a imagem órfã no Cloudinary (se a limpeza falhar, vai para a fila)
+      log('info', 'media_upload_timing', { bytes: buffer.length, cloudinaryMs, dbMs: Date.now() - t0 - cloudinaryMs })
       return { url: res.secure_url, publicId: expectedId, bytes: res.bytes ?? null, format: res.format ?? null }
     },
     // Valida uma URL recebida do cliente. Devolve { url, publicId } para gravar no banco (publicId = null no legado/sem imagem).

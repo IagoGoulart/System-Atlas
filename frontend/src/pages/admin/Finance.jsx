@@ -38,7 +38,7 @@ function centsInput(value) {
 }
 
 function localDate(value) {
-  return new Date(`${value}T00:00:00`)
+  return new Date(`${String(value).slice(0, 10)}T00:00:00`) // aceita 'YYYY-MM-DD' e ISO completo
 }
 
 function periodLabel(value, groupBy) {

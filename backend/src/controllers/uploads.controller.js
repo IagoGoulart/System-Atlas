@@ -4,6 +4,6 @@ import { wrap, AppError } from '../utils/http.js'; import { media } from '../ser
 export const upload = wrap(async (req, res) => {
   if (!req.file) throw new AppError(400, 'Envie uma imagem.')
   const saved = await media.upload({ buffer: req.file.buffer, userId: req.user?.id })
-  await audit(null, { req, type: 'Upload', action: 'Enviou imagem', target: saved.publicId }).catch(e => console.error(JSON.stringify({ event: 'upload_audit_failed', message: e.message })))
-  res.status(201).json({ url: saved.url, publicId: saved.publicId })
+  res.status(201).json({ url: saved.url, publicId: saved.publicId }) // responde já: a auditoria não precisa atrasar o usuário
+  audit(null, { req, type: 'Upload', action: 'Enviou imagem', target: saved.publicId }).catch(e => console.error(JSON.stringify({ event: 'upload_audit_failed', message: e.message })))
 })
