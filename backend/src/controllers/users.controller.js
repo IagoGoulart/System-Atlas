@@ -1,6 +1,6 @@
 import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, idParam, like } from '../utils/http.js'; import { getHabboUser } from '../utils/habbo.js'; import { audit } from '../utils/log.js'
 export const search = wrap(async (req, res) => { const s = z.object({ q: z.string().trim().min(1).max(30) }).parse(req.query)
-  res.json(await q("select u.nick,rk.name rank from users u left join ranks rk on rk.id=u.rank_id where u.status in ('ativo','suspenso') and u.nick::text ilike $1 order by u.nick limit 8", [`%${like(s.q)}%`])) })
+  res.json(await q("select u.nick,rk.name rank,u.status from users u left join ranks rk on rk.id=u.rank_id where u.status in ('ativo','suspenso','sem_conta') and u.nick::text ilike $1 order by u.nick limit 8", [`%${like(s.q)}%`])) })
 export const list = wrap(async (req, res) => {
   const s = z.object({
     q: z.string().trim().max(30).optional(),
@@ -10,10 +10,15 @@ export const list = wrap(async (req, res) => {
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
     sort: z.enum(['rank', 'nick', 'joined', 'promotion']).default('rank'),
     direction: z.enum(['asc', 'desc']).default('desc'),
+    situacao: z.enum(['ativos', 'todos', 'nao-cadastrados', 'desativados']).default('ativos'),
   }).parse(req.query)
-  const where = `u.status in ('ativo','suspenso') and ($1::text is null or u.nick::text ilike $1) and ($2::text is null or rk.name=$2)
+  // Desligados e bloqueados (lista negra) só aparecem para quem tem acesso às operações de RH; para os demais a lista segue como era (ativos e suspensos) + perfis sem conta.
+  const canSeeDisabled = req.user.permissions.includes('operations.view')
+  if (s.situacao === 'desativados' && !canSeeDisabled) throw new AppError(403, 'Você não tem permissão para isso.')
+  const SITUACAO = { ativos: ['ativo', 'suspenso'], 'nao-cadastrados': ['sem_conta'], desativados: ['desligado', 'bloqueado'], todos: canSeeDisabled ? ['ativo', 'suspenso', 'sem_conta', 'desligado', 'bloqueado'] : ['ativo', 'suspenso', 'sem_conta'] }
+  const where = `u.status = any($4::text[]) and ($1::text is null or u.nick::text ilike $1) and ($2::text is null or rk.name=$2)
     and ($3::text is null or exists(select 1 from user_divisions ud join divisions d on d.id=ud.division_id where ud.user_id=u.id and d.name=$3))`
-  const params = [s.q ? `%${like(s.q)}%` : null, s.rank ?? null, s.division ?? null]
+  const params = [s.q ? `%${like(s.q)}%` : null, s.rank ?? null, s.division ?? null, SITUACAO[s.situacao]]
   const [{ total }] = await q(`select count(*)::int total from users u left join ranks rk on rk.id=u.rank_id where ${where}`, params)
   const orderBy = { rank: 'rk.sort_order', nick: 'u.nick', joined: 'u.joined_at', promotion: 'last_promotion.created_at' }[s.sort]
   const items = await q(`select u.nick,u.real_name name,u.status,rk.name rank,rk.sort_order "rankOrder",u.joined_at "joinedAt",to_char(u.joined_at,'DD/MM/YYYY') joined,
@@ -23,9 +28,10 @@ export const list = wrap(async (req, res) => {
       last_promotion.created_at "lastPromotionAt"
     from users u left join ranks rk on rk.id=u.rank_id
     left join lateral (select o.created_at from operations o where o.target_user_id=u.id and o.kind='promocoes' and o.annulled_at is null order by o.created_at desc limit 1) last_promotion on true
-    where ${where} order by ${orderBy} ${s.direction} nulls last,u.nick asc limit $4 offset $5`,
+    where ${where} order by ${orderBy} ${s.direction} nulls last,u.nick asc limit $5 offset $6`,
   [...params, s.pageSize, (s.page - 1) * s.pageSize])
-  res.json({ items, total, page: s.page, pageSize: s.pageSize, pages: Math.max(1, Math.ceil(total / s.pageSize)) })
+  const [c] = await q("select count(*) filter (where status in ('ativo','suspenso'))::int ativos,count(*) filter (where status='sem_conta')::int \"naoCadastrados\",count(*) filter (where status in ('desligado','bloqueado'))::int desativados from users")
+  res.json({ items, total, page: s.page, pageSize: s.pageSize, pages: Math.max(1, Math.ceil(total / s.pageSize)), canSeeDisabled, counts: { ativos: c.ativos, naoCadastrados: c.naoCadastrados, ...(canSeeDisabled && { desativados: c.desativados }) } })
 })
 const TYPE = { promocoes: 'promotion', rebaixamentos: 'demotion', advertencias: 'warning', contratos: 'contract' }
 export const profile = wrap(async (req, res) => {

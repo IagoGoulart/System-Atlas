@@ -12,8 +12,8 @@ export const reorder = wrap(async (req, res) => { const b = z.object({ ids: z.ar
   await tx(async c => { const { rows: [{ n }] } = await c.query('select count(*)::int n from ranks'); if (new Set(b.ids).size !== n || b.ids.length !== n) throw new AppError(400, 'Lista de patentes incompleta.')
     await c.query('update ranks set sort_order=x.pos from unnest($1::int[]) with ordinality as x(id,pos) where ranks.id=x.id', [b.ids]); await audit(c, { req, type: 'Configuração', action: 'Reordenou patentes', after: b.ids }) }); res.json({ ok: true }) })
 export const remove = wrap(async (req, res) => { const id = idParam(req)
-  await tx(async c => { const { rows: [r] } = await c.query(`select name,is_default,(select count(*)::int from users u where u.rank_id=ranks.id and u.status in ('ativo','suspenso')) active from ranks where id=$1 for update`, [id]); if (!r) throw new AppError(404, 'Patente não encontrada.')
-    if (r.active > 0) throw new AppError(409, `Exclusão bloqueada: há ${r.active} militares ativos nesta patente.`); if (r.is_default) throw new AppError(409, 'A patente inicial não pode ser excluída.')
+  await tx(async c => { const { rows: [r] } = await c.query(`select name,is_default,(select count(*)::int from users u where u.rank_id=ranks.id) active from ranks where id=$1 for update`, [id]); if (!r) throw new AppError(404, 'Patente não encontrada.')
+    if (r.active > 0) throw new AppError(409, `Exclusão bloqueada: há ${r.active} ${r.active === 1 ? 'perfil' : 'perfis'} nesta patente (inclui desligados e perfis sem conta).`); if (r.is_default) throw new AppError(409, 'A patente inicial não pode ser excluída.')
     await c.query('delete from ranks where id=$1', [id]); await audit(c, { req, type: 'Configuração', action: 'Excluiu patente', target: r.name }) }); res.json({ ok: true }) })
 
 // ===== Categorias de patente (criar, renomear, excluir). Renomear atualiza as patentes sozinho (chave estrangeira com ON UPDATE CASCADE). =====

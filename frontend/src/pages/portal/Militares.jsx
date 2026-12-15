@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, SearchX } from 'lucide-react'
-import { Avatar, Badge, Button, Empty, PageHeader, Pagination, SearchInput, Select } from '../../components/ui/index.js'
+import { Avatar, Badge, Button, Empty, PageHeader, Pagination, SearchInput, Select, Tabs } from '../../components/ui/index.js'
 import AsyncView from '../../components/AsyncView.jsx'
 import { useApi, useDebounced } from '../../hooks/useApi.js'
 import { fmtDate, prof } from '../../utils/format.js'
@@ -10,6 +10,9 @@ const PAGE_SIZE = 20
 const STATUS = {
   ativo: ['green', 'Ativo'],
   suspenso: ['amber', 'Suspenso'],
+  sem_conta: ['gray', 'Não cadastrado'], // perfil criado por promoção/advertência; a pessoa ainda não criou conta
+  desligado: ['red', 'Desligado'],
+  bloqueado: ['red', 'Bloqueado'],
 }
 const SORT_OPTIONS = [
   ['rank:desc', 'Patente: maior primeiro'],
@@ -52,6 +55,7 @@ export default function Militares() {
   const [rank, setRank] = useState('')
   const [division, setDivision] = useState('')
   const [page, setPage] = useState(1)
+  const [situacao, setSituacao] = useState('ativos')
   const [sortValue, setSortValue] = useState('rank:desc')
   const debouncedQuery = useDebounced(query.trim(), 300)
   const [sort, direction] = sortValue.split(':')
@@ -59,6 +63,7 @@ export default function Militares() {
     ...(debouncedQuery && { q: debouncedQuery }),
     ...(rank && { rank }),
     ...(division && { division }),
+    situacao,
     page: String(page),
     pageSize: String(PAGE_SIZE),
     sort,
@@ -68,15 +73,17 @@ export default function Militares() {
   const { data: ranks } = useApi('/ranks')
   const { data: divisions } = useApi('/divisions')
   const members = data?.items || []
-  const filtered = Boolean(query || rank || division)
+  const filtered = Boolean(query || rank || division || situacao !== 'ativos')
   const filter = setter => value => {
     setter(value)
     setPage(1)
   }
+  const counts = data?.counts || {}
   const clearFilters = () => {
     setQuery('')
     setRank('')
     setDivision('')
+    setSituacao('ativos')
     setPage(1)
   }
   const countStart = data?.total ? (data.page - 1) * data.pageSize + 1 : 0
@@ -84,7 +91,13 @@ export default function Militares() {
 
   return (
     <>
-      <PageHeader title="Militares" desc="Consulte os membros ativos e suspensos da corporação." />
+      <PageHeader title="Militares" desc="Consulte os militares da corporação e o histórico de cada um, mesmo de quem ainda não criou conta." />
+      <Tabs value={situacao} onChange={filter(setSituacao)} tabs={[
+        { id: 'ativos', label: 'Ativos', count: counts.ativos },
+        { id: 'todos', label: 'Todos' },
+        { id: 'nao-cadastrados', label: 'Não cadastrados', count: counts.naoCadastrados },
+        ...(data?.canSeeDisabled ? [{ id: 'desativados', label: 'Desativados', count: counts.desativados }] : []),
+      ]} />
       <div className="directory-toolbar">
         <SearchInput value={query} onChange={filter(setQuery)} placeholder="Buscar por nickname" />
         <Select id="military-rank" label="Patente" placeholder="Todas as patentes" options={(ranks || []).map(item => item.name)} value={rank} onChange={filter(setRank)} />

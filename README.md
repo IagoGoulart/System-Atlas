@@ -34,6 +34,16 @@ Todas as telas usam a API e o banco. Não há mais dados de exemplo. A página `
 ## Onde ficam os arquivos enviados
 As imagens (publicações, divisões, logotipo, editor de texto) ficam na pasta `backend/uploads` (configurável em `UPLOAD_DIR`), e não no banco. Inclua essa pasta nos backups e, em hospedagem, use um disco persistente.
 
+## Perfis de militares (com ou sem conta)
+Promoção, advertência e inclusão na lista negra para alguém que **ainda não tem conta** criam automaticamente um **perfil** (status `sem_conta`, "Não cadastrado"), ligado ao **ID do Habbo** (não ao nick). O perfil aparece na lista de Militares e guarda o histórico.
+- Duplicidade: o mesmo ID do Habbo nunca gera dois perfis (índices únicos + `ON CONFLICT`). Quem trocou de nick é reconhecido pelo ID. Se o nick não existir no Habbo, nada é criado.
+- Rebaixamento e demissão **não** criam perfil. Contratos seguem como antes (e também aceitam quem já tem perfil sem conta).
+- Cadastro: ao se cadastrar, a conta é **vinculada ao perfil existente** (mesmo registro, histórico e patente preservados). O fluxo de segurança não muda: confirmar a missão no Habbo e aprovação em Solicitações. Quem entra com perfil já existente mantém a patente que tinha.
+- Perfil sem conta nunca entra no sistema, não recebe cargos administrativos nem entra em divisões. Recusa de cadastro devolve o perfil a "Não cadastrado" (espera de 7 dias para pedir de novo).
+- Lista de Militares: filtros Ativos (padrão), Todos, Não cadastrados e Desativados (desligados e bloqueados; só para quem tem acesso às operações de RH).
+- Aulas têm a opção "Exige cadastro no System Atlas": o registro de presença recusa alunos sem conta.
+- Bancos existentes: rode `backend/database/migration-011-perfis-sem-conta.sql`. Registros antigos de lista negra/contrato sem perfil não são convertidos automaticamente.
+
 ## Quem pode o quê (padrão do `init.sql`)
 - Administração Máxima: tudo, e é a única que anula operações, mexe em cargos e exclui registros de auditoria.
 - Recursos Humanos: operações (promover, rebaixar, advertir, contratar, vendas), Dashboard (Visão Geral e Solicitações), documentos e scripts.

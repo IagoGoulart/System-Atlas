@@ -1,7 +1,7 @@
 import { useState } from 'react'; import { Users, Globe, Network, PauseCircle, PlayCircle, Ban, Eye, SearchX, ShieldCheck } from 'lucide-react'
 import { Avatar, Badge, Button, ConfirmModal, Empty, Modal, PageHeader, Pagination, SearchInput, Select, Tabs, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'
 import { useApi, useDebounced } from '../../hooks/useApi.js'; import { api } from '../../services/api.js'; import { useAuth } from '../../context/AuthContext.jsx'; import { fmt, fmtDate } from '../../utils/format.js'
-const ST = { ativo: ['green', 'Ativo'], suspenso: ['amber', 'Suspenso'], bloqueado: ['red', 'Bloqueado'], desligado: ['orange', 'Desligado'] }
+const ST = { ativo: ['green', 'Ativo'], suspenso: ['amber', 'Suspenso'], bloqueado: ['red', 'Bloqueado'], desligado: ['orange', 'Desligado'], sem_conta: ['gray', 'Não cadastrado'] }
 const TXT = { suspend: ['Suspender conta', 'A conta fica suspensa e o membro não consegue entrar até ser reativado. As sessões abertas caem na hora.'], block: ['Bloquear acesso', 'O acesso ao System é bloqueado e as sessões abertas caem na hora.'], reactivate: ['Reativar conta', 'O membro volta a poder entrar no System.'] }
 // Lista de membros com dados PRIVADOS (IP, datas, quem aprovou). Só aparece para quem tem a permissão "Dashboard: membros".
 export default function Members() {
