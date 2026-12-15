@@ -1,36 +1,59 @@
--- SYSTEM ATLAS | MIGRACAO 010 (Cloudinary). Pode ser executada mais de uma vez.
--- Guarda o public_id do Cloudinary ao lado de cada image_url e registra tudo o que o sistema enviou.
--- Nada e apagado: as imagens antigas (/uploads/...) continuam funcionando ate serem migradas com `npm run media:migrate`.
-begin;
 
-create table if not exists media_files (
-  id int generated always as identity primary key,
-  public_id text not null unique,
-  url text not null unique,
-  format text,
-  bytes int,
-  width int,
-  height int,
-  uploaded_by int references users(id) on delete set null,
-  created_at timestamptz not null default now()
+-- SYSTEM ATLAS | MIGRACAO 010 (Cloudinary)
+-- Pode ser executada mais de uma vez.
+-- Guarda o public_id do Cloudinary ao lado de cada image_url
+-- e registra os arquivos enviados.
+-- Nada e apagado: imagens antigas (/uploads/...) continuam
+-- funcionando ate serem migradas com npm run media:migrate.
+
+BEGIN;
+
+-- Registro dos arquivos enviados ao Cloudinary
+CREATE TABLE IF NOT EXISTS media_files (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  public_id TEXT NOT NULL UNIQUE,
+  url TEXT NOT NULL UNIQUE,
+  format TEXT,
+  bytes INT,
+  width INT,
+  height INT,
+  uploaded_by INT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-create index if not exists media_files_created_idx on media_files(created_at);
 
--- Apagar no Cloudinary falhou? O public_id fica aqui e o servidor tenta de novo mais tarde (o registro do banco nunca fica preso).
-create table if not exists media_cleanup_queue (
-  public_id text primary key,
-  attempts int not null default 0,
-  last_error text,
-  next_attempt_at timestamptz not null default now(),
-  created_at timestamptz not null default now()
+CREATE INDEX IF NOT EXISTS media_files_created_idx
+ON media_files(created_at);
+
+-- Fila de exclusão de imagens no Cloudinary.
+-- Se uma exclusão falhar, o servidor poderá tentar novamente.
+CREATE TABLE IF NOT EXISTS media_cleanup_queue (
+  public_id TEXT PRIMARY KEY,
+  attempts INT NOT NULL DEFAULT 0,
+  last_error TEXT,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-create index if not exists media_cleanup_next_idx on media_cleanup_queue(next_attempt_at);
 
-alter table publications add column if not exists image_public_id text;
-alter table documents add column if not exists image_public_id text;
-alter table scripts add column if not exists image_public_id text;
-alter table divisions add column if not exists image_public_id text;
-alter table profile_banners add column if not exists image_public_id text;
--- Logotipo, fundo do login e favicon ficam em settings (JSON): logo_public_id, login_bg_public_id e favicon_public_id.
+CREATE INDEX IF NOT EXISTS media_cleanup_next_idx
+ON media_cleanup_queue(next_attempt_at);
 
-commit;
+-- Identificadores das imagens armazenadas no Cloudinary
+ALTER TABLE publications
+ADD COLUMN IF NOT EXISTS image_public_id TEXT;
+
+ALTER TABLE documents
+ADD COLUMN IF NOT EXISTS image_public_id TEXT;
+
+ALTER TABLE scripts
+ADD COLUMN IF NOT EXISTS image_public_id TEXT;
+
+ALTER TABLE divisions
+ADD COLUMN IF NOT EXISTS image_public_id TEXT;
+
+ALTER TABLE profile_banners
+ADD COLUMN IF NOT EXISTS image_public_id TEXT;
+
+-- Logotipo, fundo do login e favicon ficam em settings (JSON):
+-- logo_public_id, login_bg_public_id e favicon_public_id.
+
+COMMIT;
