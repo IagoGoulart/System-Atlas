@@ -1,0 +1,1 @@
+export default function PageHeader({ title, desc, actions }) { return <div className="page-head"><div><h1>{title}</h1>{desc && <p>{desc}</p>}</div>{actions && <div className="row">{actions}</div>}</div> }
