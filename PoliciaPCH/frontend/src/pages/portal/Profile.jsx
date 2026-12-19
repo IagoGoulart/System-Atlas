@@ -29,16 +29,17 @@ const EVENT_TYPES = {
   warning: ['orange', AlertTriangle, 'Advertência'],
   join: ['green', BadgeCheck, 'Ingresso'],
   lesson: ['blue', GraduationCap, 'Formação'],
-  contract: ['blue', FileSignature, 'Contrato'],
+  contract: ['blue', FileSignature, 'Contratação'],
   sale: ['blue', Tag, 'Venda de cargo'],
 }
 const STATUS = {
   ativo: ['green', 'Ativo'],
   suspenso: ['amber', 'Suspenso'],
+  pendente: ['blue', 'Pendente'],
   desligado: ['red', 'Desligado'],
   bloqueado: ['red', 'Bloqueado'],
 }
-const CAREER_EVENTS = new Set(['join', 'promotion', 'demotion', 'lesson', 'sale'])
+const CAREER_EVENTS = new Set(['join', 'contract', 'promotion', 'demotion', 'lesson', 'sale'])
 
 function HistoryTimeline({ events, emptyTitle, emptyText }) {
   if (!events.length) return <Empty icon={GraduationCap} title={emptyTitle} text={emptyText} />
@@ -59,7 +60,7 @@ function HistoryTimeline({ events, emptyTitle, emptyText }) {
             {event.by && (
               <div className="row profile-event-author">
                 <Avatar nick={event.by} size={24} />
-                <span className="meta">Registrado por {event.by}</span>
+                <span className="meta">{event.type === 'contract' ? 'Contratante:' : 'Registrado por'} {event.by}</span>
               </div>
             )}
           </article>
@@ -176,7 +177,7 @@ export default function Profile() {
                 <div className="profile-section-heading">
                   <div>
                     <h2>Trajetória</h2>
-                    <p className="meta">Promoções e formações registradas no sistema.</p>
+                    <p className="meta">Contratação, promoções e formações registradas no sistema.</p>
                   </div>
                 </div>
                 <Tabs
@@ -189,11 +190,11 @@ export default function Profile() {
                 />
                 <div role="tabpanel">
                   {activeTab === 'career'
-                    ? <HistoryTimeline events={careerEvents} emptyTitle="Nenhuma etapa registrada" emptyText="Promoções e formações confirmadas aparecerão aqui." />
-                    : <HistoryTimeline events={otherEvents} emptyTitle="Nenhum outro registro" emptyText="Advertências e contratos aparecerão aqui quando registrados." />}
+                    ? <HistoryTimeline events={careerEvents} emptyTitle="Nenhuma etapa registrada" emptyText="Contratação, promoções e formações confirmadas aparecerão aqui." />
+                    : <HistoryTimeline events={otherEvents} emptyTitle="Nenhum outro registro" emptyText="Advertências aparecerão aqui quando registradas." />}
                 </div>
               </section>
-              {actions.length > 0 && !ownProfile && (
+              {actions.length > 0 && !ownProfile && profile.status !== 'pendente' && (
                 <aside className="card profile-hr-actions">
                   <h2>Operações de RH</h2>
                   <p className="meta">A ação já abrirá com {profile.nick} selecionado.</p>

@@ -1,7 +1,8 @@
-import { q } from '../config/database.js'; import { wrap } from '../utils/http.js'
+import { q } from '../config/database.js'; import { wrap } from '../utils/http.js'; import { hiredPending } from '../utils/military.js'
 const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']; const LEAVE_END = "decided_at+make_interval(days=>(payload->>'days')::int)"
 export const stats = wrap(async (req, res) => {
-  const [k] = await q("select count(*)::int total,count(*) filter (where status='ativo')::int ativos,count(*) filter (where status='desligado')::int desligados,count(*) filter (where status='pendente' and habbo_verified_at is not null)::int cadastros from users where status<>'recusado'")
+  // "total" usa a mesma regra da página Militares (ativos, suspensos, contratados pendentes) + desligados e bloqueados; cadastro solto sem contrato não é militar.
+  const [k] = await q(`select count(*) filter (where u.status in ('ativo','suspenso','desligado','bloqueado') or ${hiredPending('u')})::int total,count(*) filter (where u.status='ativo')::int ativos,count(*) filter (where u.status='desligado')::int desligados,count(*) filter (where u.status='pendente' and u.habbo_verified_at is not null)::int cadastros,count(*) filter (where ${hiredPending('u')})::int "contratadosPendentes" from users u where u.status<>'recusado'`)
   const ops = Object.fromEntries((await q('select kind,count(*)::int n from operations where annulled_at is null group by kind')).map(r => [r.kind, r.n]))
   const [{ n: rq }] = await q("select count(*)::int n from requests where status='pendente'"); const [{ n: emAval }] = await q(`select count(distinct user_id)::int n from requests where type='aval' and status='aprovado' and ${LEAVE_END}>now()`)
   const [{ n: aulas }] = await q('select count(*)::int n from lesson_records where annulled_at is null')

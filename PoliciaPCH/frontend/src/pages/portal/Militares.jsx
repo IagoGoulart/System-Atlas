@@ -10,6 +10,7 @@ const PAGE_SIZE = 20
 const STATUS = {
   ativo: ['green', 'Ativo'],
   suspenso: ['amber', 'Suspenso'],
+  pendente: ['blue', 'Pendente'],
 }
 const SORT_OPTIONS = [
   ['rank:desc', 'Patente: maior primeiro'],
@@ -84,7 +85,7 @@ export default function Militares() {
 
   return (
     <>
-      <PageHeader title="Militares" desc="Consulte os membros ativos e suspensos da corporação." />
+      <PageHeader title="Militares" desc="Consulte os membros da corporação, incluindo contratados com cadastro pendente." />
       <div className="directory-toolbar">
         <SearchInput value={query} onChange={filter(setQuery)} placeholder="Buscar por nickname" />
         <Select id="military-rank" label="Patente" placeholder="Todas as patentes" options={(ranks || []).map(item => item.name)} value={rank} onChange={filter(setRank)} />
