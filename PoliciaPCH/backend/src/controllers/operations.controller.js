@@ -27,15 +27,15 @@ export const create = wrap(async (req, res) => {
       if (x) { superior(a, x); await c.query("update users set status='bloqueado',status_reason=$1,status_changed_at=now(),status_changed_by=$2,token_version=token_version+1,updated_at=now() where id=$3", [b.comment, a.id, x.id]); t = x }
       await c.query('insert into blacklist(nick,habbo_unique_id,reason,created_by) values($1,$2,$3,$4) on conflict (nick) do update set active=true,reason=excluded.reason', [b.nick, habbo?.uniqueId ?? null, b.comment, a.id]); detail = 'Inclusão na lista negra'; label = t?.rank ?? 'Civil' }
     else if (kind === 'contratos') { const { rows: found } = await c.query('select id,nick,status from users where nick=$1 or habbo_unique_id=$2 for update', [b.nick, habbo.uniqueId]); const ex = found[0]
-      if (found.length > 1 || (ex && ex.status !== 'pendente')) throw new AppError(409, 'Esse nickname já tem cadastro.') // quem já tem perfil pendente (com ou sem conta) ainda pode ser contratado
+      if (found.length > 1 || (ex && !['pendente', 'sem_conta'].includes(ex.status))) throw new AppError(409, 'Esse nickname já tem cadastro.') // quem já tem perfil pendente (com ou sem conta) ainda pode ser contratado
       const bl = await c.query('select 1 from blacklist where active and (nick=$1 or habbo_unique_id=$2)', [b.nick, habbo.uniqueId]); if (bl.rowCount) throw new AppError(403, 'Esse nickname está na lista negra.')
       const open = await c.query("select 1 from operations o left join users u on u.id=o.target_user_id where o.kind='contratos' and o.annulled_at is null and o.target_habbo_id=$1 and (o.target_user_id is null or u.status='pendente')", [habbo.uniqueId]); if (open.rowCount) throw new AppError(409, 'Já existe um contrato ativo para essa pessoa. Anule-o antes de registrar outro.')
       const nr = await rankByName(c, b.rank); capRank(a, nr)
       // A contratação NUNCA cria conta: cria (ou reaproveita) o perfil de militar PENDENTE, sem senha, identificado pelo Habbo ID.
       // O cadastro futuro da pessoa se liga a este mesmo perfil, e a aprovação só muda o status para 'ativo'.
-      if (ex) await c.query('update users set rank_id=$1,updated_at=now() where id=$2', [nr.id, ex.id])
+      if (ex) await c.query("update users set rank_id=$1,status='pendente',updated_at=now() where id=$2", [nr.id, ex.id]) // 'sem_conta' (perfil sem login) também vira pendente
       const profile = ex ?? (await c.query("insert into users(nick,habbo_unique_id,password_hash,status,rank_id) values($1,$2,null,'pendente',$3) returning id,nick,status", [habbo.name, habbo.uniqueId, nr.id])).rows[0]
-      t = { id: profile.id, nick: profile.nick, status: profile.status }; toRank = nr.id; detail = `Contratado como ${nr.name}`; extra = { 'Patente inicial': nr.name }; label = 'Civil'
+      t = { id: profile.id, nick: profile.nick, status: 'pendente' }; toRank = nr.id; detail = `Contratado como ${nr.name}`; extra = { 'Patente inicial': nr.name }; label = 'Civil'
       msg = `Você foi contratado como ${nr.name}. Quando seu cadastro for aprovado, você entra com essa patente.` }
     else { // vendas-cargos: só para quem já é do System; a patente escolhida na postagem passa a valer na hora
       t = await target(c, b.nick, ['ativo']); superior(a, t); const nr = await rankByName(c, b.role); capRank(a, nr)

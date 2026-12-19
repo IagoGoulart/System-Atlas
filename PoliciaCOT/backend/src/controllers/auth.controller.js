@@ -25,7 +25,7 @@ export const register = wrap(async (req, res) => {
     let id
     if (!ex) id = (await c.query("insert into users(nick,habbo_unique_id,password_hash,status) values($1,$2,$3,'pendente') returning id", [habbo.name, habbo.uniqueId, hash])).rows[0].id
     // Perfil pendente criado por uma contratação (sem conta ainda): o cadastro se liga a ELE, sem criar outro e sem perder patente/histórico.
-    else if (ex.no_account && ex.status === 'pendente') { id = ex.id; await c.query('update users set password_hash=$1,nick=$2,habbo_verified_at=null,updated_at=now() where id=$3', [hash, habbo.name, id]) }
+    else if (ex.no_account && ['pendente', 'sem_conta'].includes(ex.status)) { id = ex.id; await c.query("update users set password_hash=$1,nick=$2,status='pendente',habbo_verified_at=null,updated_at=now() where id=$3", [hash, habbo.name, id]) }
     else if (ex.can_retry) { id = ex.id; await c.query("update users set password_hash=$1,status='pendente',habbo_verified_at=null,updated_at=now() where id=$2", [hash, id]) }
     else throw new AppError(409, 'Já existe um cadastro para este nickname.')
     await c.query("delete from verification_codes where user_id=$1 and purpose='cadastro'", [id])
