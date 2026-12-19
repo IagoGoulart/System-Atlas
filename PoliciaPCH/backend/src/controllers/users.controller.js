@@ -1,6 +1,6 @@
 import { z } from 'zod'; import { q, tx } from '../config/database.js'; import { AppError, wrap, idParam, like } from '../utils/http.js'; import { getHabboUser } from '../utils/habbo.js'; import { audit } from '../utils/log.js'; import { hiredPending, listed } from '../utils/military.js'
 export const search = wrap(async (req, res) => { const s = z.object({ q: z.string().trim().min(1).max(30) }).parse(req.query)
-  res.json(await q("select u.nick,rk.name rank from users u left join ranks rk on rk.id=u.rank_id where u.status in ('ativo','suspenso') and u.nick::text ilike $1 order by u.nick limit 8", [`%${like(s.q)}%`])) })
+  res.json(await q(`select u.nick,rk.name rank from users u left join ranks rk on rk.id=u.rank_id where ${listed('u')} and u.nick::text ilike $1 order by u.nick limit 8`, [`%${like(s.q)}%`])) })
 export const list = wrap(async (req, res) => {
   const s = z.object({
     q: z.string().trim().max(30).optional(),
@@ -27,12 +27,12 @@ export const list = wrap(async (req, res) => {
   [...params, s.pageSize, (s.page - 1) * s.pageSize])
   res.json({ items, total, page: s.page, pageSize: s.pageSize, pages: Math.max(1, Math.ceil(total / s.pageSize)) })
 })
-const TYPE = { promocoes: 'promotion', rebaixamentos: 'demotion', advertencias: 'warning', contratos: 'contract', 'vendas-cargos': 'sale' }
+const TYPE = { promocoes: 'promotion', rebaixamentos: 'demotion', advertencias: 'warning', contratos: 'contract', demissoes: 'dismissal', 'vendas-cargos': 'sale' }
 export const profile = wrap(async (req, res) => {
   const [u] = await q(`select u.id,u.nick,u.real_name name,u.status,to_char(u.joined_at,'DD/MM/YYYY') joined,u.approved_at,rk.name rank,u.profile_banner_id \"bannerId\",pb.name \"bannerName\",pb.image_url \"bannerUrl\" from users u left join ranks rk on rk.id=u.rank_id left join profile_banners pb on pb.id=u.profile_banner_id where u.nick=$1 and (u.status not in ('pendente','recusado') or ${hiredPending('u')})`, [req.params.nick])
   if (!u) throw new AppError(404, 'Militar não encontrado.')
   const divisions = await q('select d.name,dr.name role from user_divisions ud join divisions d on d.id=ud.division_id join division_roles dr on dr.id=ud.division_role_id where ud.user_id=$1 order by dr.sort_order', [u.id])
-  const ops = await q("select o.kind,o.detail title,o.comment,o.created_at \"at\",a.nick \"by\" from operations o join users a on a.id=o.created_by where o.target_user_id=$1 and o.annulled_at is null and o.kind in ('promocoes','rebaixamentos','advertencias','contratos','vendas-cargos') order by o.created_at desc", [u.id])
+  const ops = await q("select o.kind,o.detail title,o.comment,o.created_at \"at\",a.nick \"by\" from operations o join users a on a.id=o.created_by where o.target_user_id=$1 and o.annulled_at is null and o.kind in ('promocoes','rebaixamentos','advertencias','contratos','demissoes','vendas-cargos') order by o.created_at desc", [u.id])
   const history = ops.map(o => ({ type: TYPE[o.kind], title: o.title, comment: o.comment, by: o.by, at: o.at })); // eventos de divisão nunca entram no histórico militar
   if (u.approved_at) history.push({ type: 'join', title: 'Cadastro aprovado', at: u.approved_at })
   // aulas que a pessoa assistiu aparecem no histórico, como as demais operações (o responsável é quem ministrou)

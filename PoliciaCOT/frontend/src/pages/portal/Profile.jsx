@@ -15,7 +15,7 @@ import {
   UserX,
   Tag,
 } from 'lucide-react'
-import { Avatar, Badge, Breadcrumb, Button, CopyButton, Empty, Modal, Tabs, useToast } from '../../components/ui/index.js'
+import { Avatar, Badge, Breadcrumb, Button, CopyButton, Empty, Modal, useToast } from '../../components/ui/index.js'
 import AsyncView from '../../components/AsyncView.jsx'
 import { useApi } from '../../hooks/useApi.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -30,6 +30,7 @@ const EVENT_TYPES = {
   join: ['green', BadgeCheck, 'Ingresso'],
   lesson: ['blue', GraduationCap, 'Formação'],
   contract: ['blue', FileSignature, 'Contratação'],
+  dismissal: ['red', UserX, 'Demissão'],
   sale: ['blue', Tag, 'Venda de cargo'],
 }
 const STATUS = {
@@ -39,7 +40,6 @@ const STATUS = {
   desligado: ['red', 'Desligado'],
   bloqueado: ['red', 'Bloqueado'],
 }
-const CAREER_EVENTS = new Set(['join', 'contract', 'promotion', 'demotion', 'lesson', 'sale'])
 
 function HistoryTimeline({ events, emptyTitle, emptyText }) {
   if (!events.length) return <Empty icon={GraduationCap} title={emptyTitle} text={emptyText} />
@@ -106,14 +106,12 @@ export default function Profile() {
     ['/rebaixamentos/nova', TrendingDown, 'Registrar rebaixamento', 'hr.operations'],
     ['/advertencias/nova', AlertTriangle, 'Registrar advertência', 'hr.operations'],
     ['/demissoes/nova', UserX, 'Demitir militar', 'hr.dismiss', true],
-  ].filter(action => permissions.includes(action[3]))
+  ].filter(action => permissions.includes(action[3]) && !(profile?.status === 'pendente' && action[4])) // demissão não se aplica a quem ainda não entrou (aí se anula o contrato)
 
   return (
     <AsyncView loading={loading} error={error} reload={reload}>
       {profile && (() => {
         const events = profile.history || []
-        const careerEvents = events.filter(event => CAREER_EVENTS.has(event.type))
-        const otherEvents = events.filter(event => !CAREER_EVENTS.has(event.type))
         const promotions = events.filter(event => event.type === 'promotion').length
         const lessonsAttended = events.filter(event => event.type === 'lesson').length
         const status = STATUS[profile.status] || STATUS.ativo
@@ -177,24 +175,12 @@ export default function Profile() {
                 <div className="profile-section-heading">
                   <div>
                     <h2>Trajetória</h2>
-                    <p className="meta">Contratação, promoções e formações registradas no sistema.</p>
+                    <p className="meta">Todos os eventos da carreira: contratação, promoções, rebaixamentos, advertências, aulas e demais registros.</p>
                   </div>
                 </div>
-                <Tabs
-                  value={activeTab}
-                  onChange={setActiveTab}
-                  tabs={[
-                    { id: 'career', label: 'Carreira', count: careerEvents.length },
-                    { id: 'history', label: 'Outros registros', count: otherEvents.length },
-                  ]}
-                />
-                <div role="tabpanel">
-                  {activeTab === 'career'
-                    ? <HistoryTimeline events={careerEvents} emptyTitle="Nenhuma etapa registrada" emptyText="Contratação, promoções e formações confirmadas aparecerão aqui." />
-                    : <HistoryTimeline events={otherEvents} emptyTitle="Nenhum outro registro" emptyText="Advertências aparecerão aqui quando registradas." />}
-                </div>
+                <HistoryTimeline events={events} emptyTitle="Nenhum evento registrado" emptyText="Contratação, promoções, advertências e formações aparecerão aqui." />
               </section>
-              {actions.length > 0 && !ownProfile && profile.status !== 'pendente' && (
+              {actions.length > 0 && !ownProfile && (
                 <aside className="card profile-hr-actions">
                   <h2>Operações de RH</h2>
                   <p className="meta">A ação já abrirá com {profile.nick} selecionado.</p>

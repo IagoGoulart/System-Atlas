@@ -6,7 +6,10 @@ const rank = z.string().trim().min(1, 'Escolha a patente.').max(40)
 const S = { promocoes: z.object({ nick, rank, comment }), rebaixamentos: z.object({ nick, rank, comment }), advertencias: z.object({ nick, type: z.enum(['Verbal', 'Escrita', 'Grave']), comment }), contratos: z.object({ nick, rank, comment }),
   demissoes: z.object({ nick, comment }), 'lista-negra': z.object({ nick, comment }), 'vendas-cargos': z.object({ nick, name: z.string().trim().min(2).max(60), role: z.string().trim().min(2).max(40), price: z.string().trim().min(1).max(30), comment }) }
 const rankByName = async (c, name) => { const { rows: [r] } = await c.query('select id,name,sort_order from ranks where name=$1', [name]); if (!r) throw new AppError(400, 'Patente inválida.'); return r }
-const target = async (c, n, ok = ['ativo', 'suspenso']) => { const { rows: [t] } = await c.query('select u.id,u.nick,u.status,u.rank_id,rk.name rank,rk.sort_order from users u left join ranks rk on rk.id=u.rank_id where u.nick=$1 for update of u', [n]); if (!t || !ok.includes(t.status)) throw new AppError(404, 'Militar não encontrado.'); return t }
+// Perfil de carreira: o militar pode ser alvo mesmo sem conta (contratado com cadastro pendente), desde que tenha contrato ativo.
+const CAREER = ['ativo', 'suspenso', 'pendente']
+const target = async (c, n, ok = ['ativo', 'suspenso']) => { const { rows: [t] } = await c.query('select u.id,u.nick,u.status,u.rank_id,rk.name rank,rk.sort_order from users u left join ranks rk on rk.id=u.rank_id where u.nick=$1 for update of u', [n]); if (!t || !ok.includes(t.status)) throw new AppError(404, 'Militar não encontrado.')
+  if (t.status === 'pendente' && !(await c.query("select 1 from operations where target_user_id=$1 and kind='contratos' and annulled_at is null", [t.id])).rowCount) throw new AppError(404, 'Militar não encontrado.'); return t }
 // Regra de hierarquia: ninguém age sobre si mesmo, e só age sobre patente inferior (a Administração Máxima é exceção).
 const superior = (a, t) => { if (a.id === t.id) throw new AppError(403, 'Você não pode aplicar operações em si mesmo.'); if (!a.isSuper && !(a.rank_order != null && t.sort_order != null && a.rank_order > t.sort_order)) throw new AppError(403, 'Você só pode agir sobre militares de patente inferior à sua.') }
 const capRank = (a, nr) => { if (!a.isSuper && (a.rank_order == null || nr.sort_order >= a.rank_order)) throw new AppError(403, 'Você não pode atribuir uma patente igual ou maior que a sua.') }
@@ -17,11 +20,11 @@ export const create = wrap(async (req, res) => {
   if (kind === 'contratos' && !habbo) throw new AppError(404, 'Não encontramos esse nickname no Habbo.')
   const rec = await tx(async c => {
     let t = null, detail, extra = {}, label = null, msg = null, fromRank = null, toRank = null
-    if (kind === 'promocoes' || kind === 'rebaixamentos') { t = await target(c, b.nick); superior(a, t); const nr = await rankByName(c, b.rank); const up = kind === 'promocoes'
+    if (kind === 'promocoes' || kind === 'rebaixamentos') { t = await target(c, b.nick, CAREER); superior(a, t); const nr = await rankByName(c, b.rank); const up = kind === 'promocoes'
       if (t.sort_order == null) throw new AppError(409, 'O militar ainda não tem patente.')
       if (up ? nr.sort_order <= t.sort_order : nr.sort_order >= t.sort_order) throw new AppError(400, up ? 'A nova patente precisa ser maior que a atual.' : 'A nova patente precisa ser menor que a atual.')
       if (up) capRank(a, nr); await c.query('update users set rank_id=$1,updated_at=now() where id=$2', [nr.id, t.id]); fromRank = t.rank_id; toRank = nr.id; detail = `${t.rank} → ${nr.name}`; label = nr.name; msg = up ? `Você foi promovido a ${nr.name}.` : `Você foi rebaixado para ${nr.name}.` }
-    else if (kind === 'advertencias') { t = await target(c, b.nick); superior(a, t); detail = `Advertência ${b.type.toLowerCase()}`; extra = { Tipo: b.type }; label = t.rank; msg = 'Você recebeu uma advertência.' }
+    else if (kind === 'advertencias') { t = await target(c, b.nick, CAREER); superior(a, t); detail = `Advertência ${b.type.toLowerCase()}`; extra = { Tipo: b.type }; label = t.rank; msg = 'Você recebeu uma advertência.' }
     else if (kind === 'demissoes') { t = await target(c, b.nick); superior(a, t); await c.query("update users set status='desligado',status_reason=$1,status_changed_at=now(),status_changed_by=$2,token_version=token_version+1,updated_at=now() where id=$3", [b.comment, a.id, t.id]); await c.query('delete from user_divisions where user_id=$1', [t.id]); detail = 'Demissão com bloqueio de acesso'; label = t.rank }
     else if (kind === 'lista-negra') { const { rows: [x] } = await c.query('select u.id,u.nick,u.status,rk.name rank,rk.sort_order from users u left join ranks rk on rk.id=u.rank_id where u.nick=$1 for update of u', [b.nick])
       if (x) { superior(a, x); await c.query("update users set status='bloqueado',status_reason=$1,status_changed_at=now(),status_changed_by=$2,token_version=token_version+1,updated_at=now() where id=$3", [b.comment, a.id, x.id]); t = x }
@@ -35,6 +38,7 @@ export const create = wrap(async (req, res) => {
       // O cadastro futuro da pessoa se liga a este mesmo perfil, e a aprovação só muda o status para 'ativo'.
       if (ex) await c.query("update users set rank_id=$1,status='pendente',updated_at=now() where id=$2", [nr.id, ex.id]) // 'sem_conta' (perfil sem login) também vira pendente
       const profile = ex ?? (await c.query("insert into users(nick,habbo_unique_id,password_hash,status,rank_id) values($1,$2,null,'pendente',$3) returning id,nick,status", [habbo.name, habbo.uniqueId, nr.id])).rows[0]
+      if (!ex) await c.query('update lesson_attendees set user_id=$1 where user_id is null and nick=$2', [profile.id, profile.nick]) // aulas que a pessoa já assistiu (registradas só pelo nick) passam a ficar ligadas ao perfil
       t = { id: profile.id, nick: profile.nick, status: 'pendente' }; toRank = nr.id; detail = `Contratado como ${nr.name}`; extra = { 'Patente inicial': nr.name }; label = 'Civil'
       msg = `Você foi contratado como ${nr.name}. Quando seu cadastro for aprovado, você entra com essa patente.` }
     else { // vendas-cargos: só para quem já é do System; a patente escolhida na postagem passa a valer na hora

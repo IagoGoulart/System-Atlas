@@ -14,11 +14,13 @@ export const create = wrap(async (req, res) => { const b = z.discriminatedUnion(
   const [r] = await q('insert into requests(type,user_id,payload) values($1,$2,$3) returning id', [type, req.user.id, JSON.stringify(payload)]); res.status(201).json(r) })
 export const decide = wrap(async (req, res) => {
   const { ref } = z.object({ ref: z.string().regex(/^[ur]:\d+$/) }).parse(req.params); const { approve } = z.object({ approve: z.boolean() }).parse(req.body); const [kind, sid] = ref.split(':'); const id = Number(sid); const a = req.user
-  if (kind === 'u') { await tx(async c => { const { rows: [u] } = await c.query("select id,nick,habbo_unique_id,habbo_verified_at from users where id=$1 and status='pendente' for update", [id]); if (!u || !u.habbo_verified_at) throw new AppError(404, 'Solicitação não encontrada.')
+  if (kind === 'u') { await tx(async c => { const { rows: [u] } = await c.query("select id,nick,habbo_unique_id,habbo_verified_at,rank_id from users where id=$1 and status='pendente' for update", [id]); if (!u || !u.habbo_verified_at) throw new AppError(404, 'Solicitação não encontrada.')
     let entry = null
     if (approve) { const { rows: [def] } = await c.query('select id,name from ranks where is_default'); if (!def) throw new AppError(500, 'Patente inicial não configurada.')
       // Contratado entra com a patente do contrato; sem contrato, com a patente inicial.
-      const { rows: [ct] } = await c.query(`${CONTRACT}$1 and (o.target_user_id is null or o.target_user_id=$2) order by o.created_at desc limit 1`, [u.habbo_unique_id, id]); entry = ct ? { id: ct.rank_id, name: ct.rank, contractId: ct.id } : def
+      const { rows: [ct] } = await c.query(`${CONTRACT}$1 and (o.target_user_id is null or o.target_user_id=$2) order by o.created_at desc limit 1`, [u.habbo_unique_id, id]); // A patente do PERFIL manda (ela pode ter mudado por promoção/rebaixamento antes do cadastro); sem contrato ativo, patente inicial.
+      if (ct && u.rank_id && u.rank_id !== ct.rank_id) { const { rows: [cur] } = await c.query('select name from ranks where id=$1', [u.rank_id]); entry = { id: u.rank_id, name: cur.name, contractId: ct.id } }
+      else entry = ct ? { id: ct.rank_id, name: ct.rank, contractId: ct.id } : def
       await c.query("update users set status='ativo',rank_id=$1,joined_at=current_date,approved_at=now(),approved_by=$2,status_changed_at=now(),status_changed_by=$2,updated_at=now() where id=$3", [entry.id, a.id, id])
       if (ct) await c.query('update operations set target_user_id=$1 where id=$2 and target_user_id is null', [id, ct.id]) // liga o contrato à pessoa (aparece no histórico)
       await notify(c, id, ct ? `Seu cadastro foi aprovado. Você entra como ${entry.name}. Bem-vindo!` : 'Seu cadastro foi aprovado. Bem-vindo!', '/') }
