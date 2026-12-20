@@ -12,6 +12,7 @@ const STATUS = {
   suspenso: ['amber', 'Suspenso'],
   pendente: ['blue', 'Pendente'],
 }
+const STAGE = { cadastro: 'Aguardando a pessoa se cadastrar', verificacao: 'Cadastro iniciado, falta verificar a missão do Habbo', aprovacao: 'Aguardando aprovação da administração' }
 const SORT_OPTIONS = [
   ['rank:desc', 'Patente: maior primeiro'],
   ['rank:asc', 'Patente: menor primeiro'],
@@ -43,6 +44,7 @@ function MemberStatus({ member }) {
   return (
     <div className="badges">
       <Badge tone={tone}>{label}</Badge>
+      {member.stage && <span className="meta">{STAGE[member.stage]}</span>}
       {member.onLeave && <Badge tone="amber">Em aval</Badge>}
     </div>
   )

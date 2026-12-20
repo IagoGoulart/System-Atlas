@@ -131,7 +131,7 @@ export default function Profile() {
                 {profile.name && <p className="profile-real-name">{profile.name}</p>}
                 <div className="badges profile-hero-badges">
                   <Badge tone="blue">{profile.rank || 'Sem patente'}</Badge>
-                  <Badge tone={status[0]}>{status[1]}</Badge>
+                  <Badge tone={status[0]}>{status[1]}</Badge>{profile.stage && <span className="meta">{({ cadastro: 'Aguardando a pessoa se cadastrar', verificacao: 'Cadastro iniciado, falta verificar a missão do Habbo', aprovacao: 'Aguardando aprovação da administração' })[profile.stage]}</span>}
                   {profile.leave && <Badge tone="amber" icon={CalendarClock}>Em aval até {fmtDate(profile.leave.endsAt)}</Badge>}
                 </div>
                 <div className="profile-hero-divisions">

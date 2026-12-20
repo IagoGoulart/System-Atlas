@@ -20,7 +20,8 @@ export const list = wrap(async (req, res) => {
       exists(select 1 from requests r where r.user_id=u.id and r.type='aval' and r.status='aprovado' and r.decided_at+make_interval(days=>(r.payload->>'days')::int)>now()) "onLeave",
       (select d.name from user_divisions ud join divisions d on d.id=ud.division_id join division_roles dr on dr.id=ud.division_role_id where ud.user_id=u.id order by dr.sort_order limit 1) division,
       coalesce((select json_agg(json_build_object('name',d.name,'role',dr.name) order by dr.sort_order) from user_divisions ud join divisions d on d.id=ud.division_id join division_roles dr on dr.id=ud.division_role_id where ud.user_id=u.id),'[]'::json) divisions,
-      last_promotion.created_at "lastPromotionAt"
+      last_promotion.created_at "lastPromotionAt",
+      case when u.status<>'pendente' then null when u.password_hash is null then 'cadastro' when u.habbo_verified_at is null then 'verificacao' else 'aprovacao' end stage
     from users u left join ranks rk on rk.id=u.rank_id
     left join lateral (select o.created_at from operations o where o.target_user_id=u.id and o.kind='promocoes' and o.annulled_at is null order by o.created_at desc limit 1) last_promotion on true
     where ${where} order by ${orderBy} ${s.direction} nulls last,u.nick asc limit $4 offset $5`,
@@ -29,7 +30,7 @@ export const list = wrap(async (req, res) => {
 })
 const TYPE = { promocoes: 'promotion', rebaixamentos: 'demotion', advertencias: 'warning', contratos: 'contract', demissoes: 'dismissal', 'vendas-cargos': 'sale' }
 export const profile = wrap(async (req, res) => {
-  const [u] = await q(`select u.id,u.nick,u.real_name name,u.status,to_char(u.joined_at,'DD/MM/YYYY') joined,u.approved_at,rk.name rank,u.profile_banner_id \"bannerId\",pb.name \"bannerName\",pb.image_url \"bannerUrl\" from users u left join ranks rk on rk.id=u.rank_id left join profile_banners pb on pb.id=u.profile_banner_id where u.nick=$1 and (u.status not in ('pendente','recusado') or ${hiredPending('u')})`, [req.params.nick])
+  const [u] = await q(`select u.id,u.nick,u.real_name name,u.status,case when u.status<>'pendente' then null when u.password_hash is null then 'cadastro' when u.habbo_verified_at is null then 'verificacao' else 'aprovacao' end stage,to_char(u.joined_at,'DD/MM/YYYY') joined,u.approved_at,rk.name rank,u.profile_banner_id \"bannerId\",pb.name \"bannerName\",pb.image_url \"bannerUrl\" from users u left join ranks rk on rk.id=u.rank_id left join profile_banners pb on pb.id=u.profile_banner_id where u.nick=$1 and (u.status not in ('pendente','recusado') or ${hiredPending('u')})`, [req.params.nick])
   if (!u) throw new AppError(404, 'Militar não encontrado.')
   const divisions = await q('select d.name,dr.name role from user_divisions ud join divisions d on d.id=ud.division_id join division_roles dr on dr.id=ud.division_role_id where ud.user_id=$1 order by dr.sort_order', [u.id])
   const ops = await q("select o.kind,o.detail title,o.comment,o.created_at \"at\",a.nick \"by\" from operations o join users a on a.id=o.created_by where o.target_user_id=$1 and o.annulled_at is null and o.kind in ('promocoes','rebaixamentos','advertencias','contratos','demissoes','vendas-cargos') order by o.created_at desc", [u.id])

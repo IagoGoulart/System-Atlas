@@ -20,5 +20,7 @@ export const loginLimiter = rateLimit({ windowMs: RATE.windowMs, limit: RATE.log
 export const authLimiter = rateLimit({ windowMs: RATE.windowMs, limit: RATE.authPerWindow, standardHeaders: true, legacyHeaders: false, message: msg, keyGenerator: clientIpKey })
 // Envio de imagens (consome cota do Cloudinary): por USUÁRIO logado, não por IP. Precisa vir depois do `authenticate`.
 export const uploadLimiter = rateLimit({ windowMs: RATE.windowMs, limit: RATE.uploadsPerWindow, standardHeaders: true, legacyHeaders: false, message: { message: 'Muitos envios de imagem. Aguarde um pouco e tente de novo.' }, keyGenerator: req => `u${req.user?.id ?? ipKey(req.clientIp || req.ip)}` })
+// Pré-visualização do editor HTML (só sanitiza, não grava): por usuário, janela curta, com folga para quem digita (o front espera ~0,5 s entre chamadas).
+export const previewLimiter = rateLimit({ windowMs: 60e3, limit: 90, standardHeaders: true, legacyHeaders: false, message: { message: 'Muitas pré-visualizações. Aguarde alguns segundos.' }, keyGenerator: req => `u${req.user?.id ?? ipKey(req.clientIp || req.ip)}` })
 // Defesa contra CSRF: em qualquer requisição que altera dados, a origem precisa ser exatamente o front. (O cookie também é SameSite=Strict.)
 export const originGuard = (req, res, next) => { if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next(); if (req.get('origin') !== env.FRONTEND_URL) return res.status(403).json({ message: 'Origem não permitida.' }); next() }

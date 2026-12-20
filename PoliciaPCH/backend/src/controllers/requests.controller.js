@@ -7,7 +7,12 @@ export const list = wrap(async (req, res) => {
     from users u left join lateral (${CONTRACT}u.habbo_unique_id and (o.target_user_id is null or o.target_user_id=u.id) order by o.created_at desc limit 1) ct on true where u.status='pendente' and u.habbo_verified_at is not null`)
   const reqs = (await q("select 'r:'||r.id ref,r.type,u.nick,r.payload,r.created_at \"at\" from requests r join users u on u.id=r.user_id where r.status='pendente'")).map(r => ({ ref: r.ref, type: r.type, nick: r.nick, at: r.at,
     text: r.type === 'aval' ? `Pede ${r.payload.days} dias. Motivo: ${r.payload.reason}` : `Novo nick solicitado: ${r.payload.newNick}. Motivo: ${r.payload.reason}` }))
-  res.json([...regs, ...reqs].sort((x, y) => x.at - y.at)) })
+  // Contratados que já iniciaram o cadastro mas ainda não confirmaram a identidade pela missão: aparecem aqui só para a administração SABER
+  // (não dá para aprovar antes da verificação). Sem isso, o contratado "sumia" depois de se cadastrar.
+  const waiting = await q(`select 'w:'||u.id ref,'aguardando' type,u.nick,'Foi contratado(a) e já iniciou o cadastro, mas ainda não confirmou a identidade pela missão do Habbo. Só dá para aprovar depois disso.' text,u.updated_at "at",ct.rank "contractRank",null "defaultRank"
+    from users u join lateral (${CONTRACT}u.habbo_unique_id and (o.target_user_id is null or o.target_user_id=u.id) order by o.created_at desc limit 1) ct on true
+    where u.status='pendente' and u.password_hash is not null and u.habbo_verified_at is null`)
+  res.json([...regs, ...reqs, ...waiting].sort((x, y) => x.at - y.at)) })
 const reason = z.string().trim().min(3, 'Escreva o motivo.').max(500)
 export const create = wrap(async (req, res) => { const b = z.discriminatedUnion('type', [z.object({ type: z.literal('aval'), days: z.number().int().min(1).max(60), reason }), z.object({ type: z.literal('nick'), newNick: z.string().trim().regex(NICK_RE, 'Nickname inválido.'), reason })]).parse(req.body)
   const { type, ...payload } = b; const [{ n }] = await q("select count(*)::int n from requests where user_id=$1 and type=$2 and status='pendente'", [req.user.id, type]); if (n >= 3) throw new AppError(429, 'Você já tem pedidos pendentes demais deste tipo.')

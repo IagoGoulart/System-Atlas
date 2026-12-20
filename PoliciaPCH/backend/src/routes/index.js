@@ -1,5 +1,5 @@
 import { Router } from 'express'; import multer from 'multer'
-import { authenticate, requirePermission as P, requireSuper } from '../middlewares/auth.js'; import { authLimiter, loginLimiter, uploadLimiter } from '../middlewares/security.js'
+import { authenticate, requirePermission as P, requireSuper } from '../middlewares/auth.js'; import { authLimiter, loginLimiter, uploadLimiter, previewLimiter } from '../middlewares/security.js'
 import * as auth from '../controllers/auth.controller.js'; import * as users from '../controllers/users.controller.js'; import * as ranks from '../controllers/ranks.controller.js'; import * as divs from '../controllers/divisions.controller.js'
 import * as ops from '../controllers/operations.controller.js'; import * as reqs from '../controllers/requests.controller.js'; import * as c from '../controllers/content.controller.js'; import * as notif from '../controllers/notifications.controller.js'
 import * as sec from '../controllers/security.controller.js'; import * as roles from '../controllers/roles.controller.js'; import * as aud from '../controllers/audit.controller.js'; import * as set from '../controllers/settings.controller.js'
@@ -23,6 +23,7 @@ r.post('/operations/:id/annul', requireSuper, ops.annul); r.get('/operations/:ki
 r.get('/requests', P('admin.requests'), reqs.list); r.post('/requests', V, reqs.create); r.post('/requests/:ref/decision', P('admin.requests'), reqs.decide)
 r.get('/publications', V, c.pubList); r.get('/publications/:id', V, c.pubGet); r.post('/publications', P('publications.manage'), c.pubCreate); r.put('/publications/:id', P('publications.manage'), c.pubUpdate); r.delete('/publications/:id', P('publications.manage'), c.pubRemove)
 r.get('/documents', V, c.docList); r.get('/documents/:id', V, c.docGet); r.post('/documents', P('documents.manage'), c.docCreate); r.put('/documents/:id', P('documents.manage'), c.docUpdate); r.delete('/documents/:id', P('documents.manage'), c.docRemove)
+r.post('/content/preview', P('documents.manage', 'scripts.manage'), previewLimiter, c.contentPreview)
 r.get('/scripts', P('scripts.view'), c.scrList); r.get('/scripts/:id', P('scripts.view'), c.scrGet); r.post('/scripts', P('scripts.manage'), c.scrCreate); r.put('/scripts/:id', P('scripts.manage'), c.scrUpdate); r.delete('/scripts/:id', P('scripts.manage'), c.scrRemove)
 r.get('/leaves', V, leaves.list); r.get('/nick-changes', V, leaves.nickChanges)
 r.get('/lessons', V, ls.list); r.post('/lessons', P('admin.lessons'), ls.create); r.put('/lessons/:id', P('admin.lessons'), ls.update); r.delete('/lessons/:id', P('admin.lessons'), ls.remove)

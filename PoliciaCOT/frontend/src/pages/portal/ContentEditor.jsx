@@ -5,11 +5,15 @@ import { AlertCircle, Upload } from "lucide-react";
 import {
   Breadcrumb,
   Button,
+  ConfirmModal,
   Field,
   Select,
+  Tabs,
   useToast,
 } from "../../components/ui/index.js";
 import RichEditor from "../../components/RichEditor.jsx";
+import HtmlEditor from "../../components/HtmlEditor.jsx";
+import { needsHtmlEditor } from "../../utils/editorMode.js";
 import AsyncView from "../../components/AsyncView.jsx";
 import AccessDenied from "../../components/AccessDenied.jsx";
 import { useApi } from "../../hooks/useApi.js";
@@ -62,6 +66,13 @@ function Form({ d, id, path, lessons }) {
   const [pick, setPick] = useState((doc ? d?.category : d?.lesson) || "");
   const [body, setBody] = useState(d?.body || "");
 
+  // Editor visual (o de sempre) ou HTML (avançado). Ao editar, abre o que consegue representar o conteúdo sem perdas.
+  const [mode, setMode] = useState(() =>
+    d?.body && needsHtmlEditor(d.body) ? "html" : "visual",
+  );
+  const [askVisual, setAskVisual] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
   const [image, setImage] = useState(d?.image || null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(d?.image || null);
@@ -108,6 +119,35 @@ function Form({ d, id, path, lessons }) {
     setFail("");
   };
 
+  // HTML -> Visual: o código passa antes pelo sanitizador do servidor (o visual nunca recebe HTML bruto).
+  const toVisual = async () => {
+    if (switching) return;
+    setSwitching(true);
+
+    try {
+      const r = await api("/content/preview", {
+        method: "POST",
+        body: { html: body, editor: "visual" },
+      });
+
+      setBody(r.html);
+      setMode("visual");
+    } catch (x) {
+      toast(x.message, "error");
+    } finally {
+      setSwitching(false);
+      setAskVisual(false);
+    }
+  };
+
+  const changeMode = (next) => {
+    if (next === mode || switching) return;
+
+    if (next === "html") setMode("html");
+    else if (needsHtmlEditor(body)) setAskVisual(true);
+    else toVisual();
+  };
+
   const save = async () => {
     const e = {};
 
@@ -150,6 +190,7 @@ function Form({ d, id, path, lessons }) {
                 lessonId: lessons.find((l) => l.name === pick)?.id,
               }),
           body,
+          editor: mode,
           imageUrl,
         },
       });
@@ -176,7 +217,10 @@ function Form({ d, id, path, lessons }) {
         {id ? "Editar" : "Criar"} {doc ? "documento" : "script"}
       </h1>
 
-      <div className="card" style={{ maxWidth: 820 }}>
+      <div
+        className="card"
+        style={{ maxWidth: mode === "html" ? 1180 : 820 }}
+      >
         {fail && (
           <div className="alert" role="alert">
             <AlertCircle
@@ -269,11 +313,34 @@ function Form({ d, id, path, lessons }) {
           </span>
         </div>
 
-        <RichEditor
-          label={doc ? "Conteúdo" : "Texto do script"}
-          value={body}
-          onChange={setBody}
-        />
+        <div className="field">
+          <label>Editor</label>
+
+          <Tabs
+            value={mode}
+            onChange={changeMode}
+            tabs={[
+              { id: "visual", label: "Visual" },
+              { id: "html", label: "HTML (Avançado)" },
+            ]}
+          />
+        </div>
+
+        {mode === "html" ? (
+          <HtmlEditor
+            key="html"
+            label={doc ? "Conteúdo (HTML)" : "Texto do script (HTML)"}
+            value={body}
+            onChange={setBody}
+          />
+        ) : (
+          <RichEditor
+            key="visual"
+            label={doc ? "Conteúdo" : "Texto do script"}
+            value={body}
+            onChange={setBody}
+          />
+        )}
 
         {err.body && <span className="err">{err.body}</span>}
 
@@ -290,6 +357,21 @@ function Form({ d, id, path, lessons }) {
           </Button>
         </div>
       </div>
+
+      <ConfirmModal
+        open={askVisual}
+        onClose={() => setAskVisual(false)}
+        title="Voltar para o editor visual?"
+        confirmLabel="Voltar ao visual"
+        onConfirm={toVisual}
+      >
+        <p style={{ margin: 0 }}>
+          O editor visual não suporta alguns elementos do seu HTML (como
+          tabelas, títulos grandes, blocos de código e caixas de destaque).
+          Eles serão simplificados ou removidos. Continue só se isso não for um
+          problema; caso contrário, permaneça no editor HTML.
+        </p>
+      </ConfirmModal>
     </>
   );
 }
