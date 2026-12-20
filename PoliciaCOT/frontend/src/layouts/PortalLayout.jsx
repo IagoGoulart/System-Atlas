@@ -16,6 +16,6 @@ export default function PortalLayout() {
       <div className="user"><ThemeToggle /><div ref={ref} style={{ position: 'relative' }}>
         <button className="bell" aria-label={`Notificações${unread ? `, ${unread} não lidas` : ''}`} aria-expanded={open} onClick={() => setOpen(o => !o)}><Bell size={20} strokeWidth={1.75} />{unread > 0 && <i />}</button>
         {open && <NotificationPanel items={items} onClose={() => setOpen(false)} onRead={id => api(`/notifications/${id}/read`, { method: 'POST' }).then(reload).catch(() => {})} onReadAll={() => api('/notifications/read-all', { method: 'POST' }).then(reload).catch(() => {})} />}</div>
-        <Avatar nick={u.nick} /><div><div style={{ fontWeight: 600 }}>{u.nick}</div><div className="meta">{u.rank || 'Sem patente'}</div></div><button className="btn btn-ghost btn-sm" aria-label="Sair" title="Sair" onClick={logout}><LogOut size={18} strokeWidth={1.75} /></button></div></header>
+        <Avatar nick={u.nick} /><div className="user-id"><div style={{ fontWeight: 600 }}>{u.nick}</div><div className="meta">{u.rank || 'Sem patente'}</div></div><button className="btn btn-ghost btn-sm" aria-label="Sair" title="Sair" onClick={logout}><LogOut size={18} strokeWidth={1.75} /></button></div></header>
       <main className="content"><Outlet /></main></div></div>)
 }

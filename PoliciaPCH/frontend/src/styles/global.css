@@ -408,3 +408,16 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 /* Aviso (toast) com botão de fechar */
 .toast-close{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;flex-shrink:0}.toast-close:hover{background:var(--panel);color:var(--text)}
 .toast{max-width:min(420px,calc(100vw - 24px))}
+
+/* Header do portal responsivo: coluna do usuário com largura do conteúdo, nome sem quebrar, busca que encolhe */
+.topbar>.row{min-width:0}.topbar>.row .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.menu-btn{flex:0 0 auto}
+.topbar .user{min-width:0}.topbar .user>*{flex:0 0 auto}.topbar .user>.user-id{flex:0 1 auto;min-width:0;max-width:150px}
+.topbar .user-id>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs,.hs .input,.hs .input input{min-width:0}
+@media(min-width:1001px){.topbar{grid-template-columns:minmax(0,1fr) minmax(180px,440px) max-content}}
+@media(min-width:901px) and (max-width:1000px){.topbar{grid-template-columns:minmax(0,1fr) max-content;height:auto;padding:10px 20px;row-gap:10px}.topbar .hs{grid-column:1/-1;grid-row:2}.topbar .user{grid-row:1;grid-column:2}}
+@media(max-width:600px){.topbar .user-id{display:none}}
+@media(max-width:480px){.topbar{padding:10px 12px}.topbar .user{gap:8px}}
+
+/* Hierarquia e patentes: o nome da patente nunca é espremido; sem espaço, os controles descem para a linha de baixo */
+.rank-row{row-gap:8px}.rank-row>.grow{flex:1 1 180px;min-width:180px;overflow-wrap:anywhere}.rank-row>.badge{margin-left:auto}
