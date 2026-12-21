@@ -452,3 +452,5 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 .hx--full .hx-body{flex:1;min-height:0}.hx--full .hx-pane{min-height:0}.hx--full .hx-code,.hx--full .hx-prev{height:auto;flex:1;min-height:0}
 @media(pointer:coarse){.hx-layer pre,.hx-code textarea{font-size:16px}}
 @media(max-width:900px){.hx-body{grid-template-columns:minmax(0,1fr)}.hx-tabs{display:flex}.hx-pane[data-hidden="true"]{display:none}.hx-code,.hx-prev{height:380px}}
+/* Âncoras de documento (#capitulo): o cabeçalho fixo não cobre o título de destino */
+.prose [id]{scroll-margin-top:84px}

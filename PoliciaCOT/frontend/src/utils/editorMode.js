@@ -11,6 +11,7 @@ export function needsHtmlEditor(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   for (const el of doc.body.querySelectorAll('*')) {
     if (!VISUAL_TAGS.has(el.tagName)) return true
+    if (el.hasAttribute('id')) return true // âncoras só existem no editor HTML
     if (el.classList.length && !(el.tagName === 'IMG' && [...el.classList].every(c => IMG_CLASSES.has(c)))) return true
     const style = el.getAttribute('style')
     if (style && !(el.tagName === 'SPAN' && SPAN_COLOR.test(style))) return true

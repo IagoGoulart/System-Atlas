@@ -101,10 +101,12 @@ export default function HtmlEditor({ label = 'Conteúdo', value = '', onChange }
         </div>
       </div>
       <details className="hx-help"><summary>Elementos e classes permitidos</summary>
-        <p><strong>Tags:</strong> h1–h6, p, br, strong, b, em, i, u, ul, ol, li, table, thead, tbody, tr, td, th, div, span, blockquote, hr, img, a, pre, code.</p>
+        <p><strong>Tags:</strong> h1–h6, p, br, strong, b, em, i, u, ul, ol, li, table, thead, tbody, tr, td, th, div, span, blockquote, hr, img, a, pre, code, header, section, footer, nav, article, aside.</p>
         <p><strong>Classes:</strong> doc-callout, doc-info, doc-warn, doc-danger, doc-success (caixas de destaque), doc-muted, doc-lead, doc-center, doc-right, img-left, img-right, img-center, img-sm, img-md, img-lg. Elas se adaptam aos temas claro e escuro.</p>
-        <p><strong>Estilos inline:</strong> color (hex ou rgb), text-align, font-weight, font-style, text-decoration. Prefira as classes acima: cores fixas podem ficar ilegíveis em um dos temas.</p>
-        <p><strong>Imagens:</strong> só as enviadas pelo botão Imagem. <strong>Links:</strong> só http e https.</p>
+        <p><strong>Estilos inline (style="..."):</strong> cores (color, background-color, background: só hex ou rgb), margin, padding, border e border-radius (só valores positivos, ex.: <code>1px solid #ccc</code>), font-size, font-family, font-weight, font-style, line-height, letter-spacing, text-align, text-transform, text-decoration, display (block, inline-block, inline), box-sizing, width, max-width e height. Não existem position, z-index, transform, url(), gradientes nem !important: eles são removidos ao salvar.</p>
+        <p><strong>Cores fixas:</strong> se você definir a cor do texto, defina também a cor de fundo do bloco (ex.: um <code>div</code> com <code>background:#fff;color:#203044</code>). Assim o texto fica legível nos temas claro e escuro. Sem isso, prefira as classes acima.</p>
+        <p><strong>Âncoras:</strong> use <code>id="capitulo-1"</code> e <code>href="#capitulo-1"</code> para índices e “voltar ao topo”. Os ids recebem o prefixo <code>d-</code> automaticamente (nos dois lados), então não colidem com o sistema.</p>
+        <p><strong>Imagens:</strong> só as enviadas pelo botão Imagem. <strong>Links externos:</strong> só http e https (abrem em nova aba); links para outras páginas do sistema não são aceitos.</p>
       </details>
     </div>
   )

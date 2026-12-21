@@ -20,7 +20,8 @@ test('editor HTML: elementos perigosos são removidos (script, iframe, object, e
 
 test('editor HTML: eventos inline e atributos inseguros somem', () => {
   const out = run(`<p onclick="alert(1)" onmouseover="x()" id="side" name="y" data-x="1" contenteditable="true" tabindex="0" accesskey="a" formaction="/x" srcdoc="<script>1</script>" xmlns="http://x">t</p><img src="${IMG}" onerror="alert(1)" onload="x()" srcset="a 1x" width="9999" height="9999" alt="a"><a href="https://a.test" onclick="x()" download ping="https://evil.test" id="z">l</a><div ONCLICK="x()" OnMouseOver="y()">d</div>`)
-  for (const bad of ['onclick', 'onerror', 'onload', 'onmouseover', 'id=', 'name=', 'data-x', 'contenteditable', 'tabindex', 'accesskey', 'formaction', 'srcdoc', 'srcset', 'width', 'height', 'download', 'ping', 'xmlns']) assert.ok(!out.toLowerCase().includes(bad), `${bad}: ${out}`)
+  for (const bad of ['onclick', 'onerror', 'onload', 'onmouseover', 'name=', 'data-x', 'contenteditable', 'tabindex', 'accesskey', 'formaction', 'srcdoc', 'srcset', 'width', 'height', 'download', 'ping', 'xmlns', 'id="side"', 'id="z"']) assert.ok(!out.toLowerCase().includes(bad), `${bad}: ${out}`)
+  assert.ok(out.includes('id="d-side"') && out.includes('id="d-z"'), 'id só existe com o prefixo d-')
 })
 
 test('editor HTML: URLs perigosas (javascript:, data:, vbscript:, file:, ofuscadas) são bloqueadas em links e imagens', () => {
@@ -29,12 +30,38 @@ test('editor HTML: URLs perigosas (javascript:, data:, vbscript:, file:, ofuscad
   for (const src of ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'data:image/svg+xml,<svg onload=alert(1)>', 'https://evil.test/x.png', 'http://res.cloudinary.com/x.png', '//evil.test/x.png', '/uploads/../x.png', `/uploads/${HEX}.svg`, '/api/users/me', 'x.png']) assert.equal(run(`<img src="${src}">`), '', src)
 })
 
-test('editor HTML: CSS inline só com propriedades e valores permitidos', () => {
-  const out = run(`<p style="color:#ff0000;text-align:center;font-weight:bold;font-style:italic;text-decoration:underline">ok</p><p style="position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99999;background:url(https://evil.test/x);display:none;opacity:0;font-size:99px;margin:-999px;transform:scale(9);color:red;behavior:url(x);expression(alert(1))">x</p><span style="color:expression(alert(1))">e</span><span style="color:url(javascript:alert(1))">u</span><span style="background-color:#000">bg</span>`)
-  assert.ok(out.includes('color:#ff0000') && out.includes('text-align:center') && out.includes('font-weight:bold') && out.includes('font-style:italic') && out.includes('text-decoration:underline'))
-  for (const bad of ['position', 'fixed', 'top:', 'left:', 'width', 'height', 'z-index', 'url(', 'display', 'opacity', 'font-size', 'margin', 'transform', 'expression', 'behavior', 'background', 'color:red', 'javascript']) assert.ok(!out.includes(bad), `${bad}: ${out}`)
+test('editor HTML: CSS inline — propriedades de aparência passam com valores seguros', () => {
+  const css = 'color:#ff0000;background-color:#102943;background:#f5f7fa;text-align:center;font-weight:800;font-style:italic;text-decoration:underline;text-transform:uppercase;font-size:24px;line-height:1.7;letter-spacing:3px;font-family:Georgia,serif;margin:0 auto;padding:10px 16px;padding-bottom:8px;border:2px solid #caa66b;border-left:4px solid rgb(1,2,3);border-radius:12px 12px 0 0;display:inline-block;box-sizing:border-box;max-width:900px;width:50%;height:1px'
+  const out = run(`<div style="${css}">ok</div>`); const n = (out.match(/;/g) || []).length + 1
+  assert.equal(n, css.split(';').length, `todas as declarações seguras devem ficar: ${out}`)
 })
-
+test('editor HTML: CSS inline — valores e propriedades perigosos são descartados (não dá para sobrepor nem quebrar a interface)', () => {
+  const bad = ['position:fixed', 'position:absolute', 'top:0', 'left:0', 'right:0', 'bottom:0', 'z-index:99999', 'transform:scale(9)', 'opacity:0', 'filter:blur(9px)', 'cursor:pointer', 'pointer-events:none', 'float:left', 'overflow:hidden', 'content:"x"', 'visibility:hidden',
+    'display:none', 'display:flex', 'display:grid', 'width:100vw', 'height:100vh', 'width:9999px', 'max-width:99999px', 'font-size:999px', 'font-size:99vw', 'margin:-999px', 'margin-left:-10px', 'padding:9999px', 'padding:500%', 'margin:101%', 'width:101%', 'width:1601px', 'max-width:2000px', 'padding:-5px', 'border-radius:9999px',
+    'background:url(https://evil.test/x.png)', 'background-image:url(x)', 'background:linear-gradient(red,blue)', 'background:red', 'color:red', 'color:var(--text)', 'color:expression(alert(1))', 'color:url(javascript:alert(1))', 
+    'font-family:url(x)', 'font-family:expression(alert(1))', 'border:1px solid url(x)', 'border:1px solid red', 'margin:calc(100% - 1px)', 'line-height:var(--x)', 'behavior:url(x.htc)', '-moz-binding:url(x)', 'animation:x 1s', 'transition:all 1s', 'resize:both', 'clip-path:circle(1px)']
+  for (const d of bad) { const out = run(`<p style="${d}">x</p>`); assert.ok(!/style=/.test(out), `deveria descartar "${d}": ${out}`) }
+  assert.equal(run('<p style="color:#ff0000 !important;margin:0 !IMPORTANT">x</p>'), '<p style="color:#ff0000;margin:0">x</p>', '!important é removido, o valor seguro fica')
+  assert.equal(run('<p style="font-family:Arial;position:fixed">x</p>'), '<p style="font-family:Arial">x</p>', 'tentativa de pegar carona no valor: só o seguro fica')
+  const mixed = run('<p style="color:#112233;position:fixed;top:0;background:url(x);margin:4px">x</p>'); assert.equal(mixed, '<p style="color:#112233;margin:4px">x</p>', 'mistura: só o seguro sobrevive')
+})
+test('editor HTML: estrutura de documento (header, section, footer, nav, article, aside) passa; main, form, dialog e afins não', () => {
+  const out = run('<header>h</header><nav>n</nav><section>s</section><article>a</article><aside>x</aside><footer>f</footer><main>m</main><dialog open>d</dialog><details><summary>s</summary>t</details><button>b</button>')
+  for (const t of ['header', 'nav', 'section', 'article', 'aside', 'footer']) assert.ok(out.includes(`<${t}>`), t)
+  for (const t of ['<main', '<dialog', '<details', '<summary', '<button']) assert.ok(!out.includes(t), t)
+})
+test('editor HTML: ids ganham o prefixo "d-" (sem colisão/clobbering com o sistema) e links "#x" são reescritos junto, sem abrir nova aba', () => {
+  const out = run('<section id="indice"><a href="#cap-1">ir</a></section><h2 id="cap-1">C</h2><a id="root" href="#root">r</a><div id="hx-code"></div><p id="a b"></p><p id="1x"></p><p id="x&quot;onclick=1"></p>')
+  assert.ok(out.includes('id="d-indice"') && out.includes('id="d-cap-1"') && out.includes('id="d-root"') && out.includes('id="d-hx-code"'))
+  assert.ok(out.includes('<a href="#d-cap-1">ir</a>') && out.includes('href="#d-root"'))
+  assert.ok(!/ target=| rel=/.test(out.match(/<a href="#d-cap-1">[^]*?<\/a>/)[0]), 'âncora interna não abre nova aba')
+  for (const bad of ['id="root"', 'id="hx-code"', 'id="a b"', 'id="1x"', 'onclick']) assert.ok(!out.includes(bad), bad)
+})
+test('editor HTML: links — só #âncora válida e http(s); relativos, javascript:, data:, mailto e âncoras estranhas perdem o destino', () => {
+  for (const h of ['/login', '/api/auth/logout', '../x', 'x.html', '?a=1', '#', '#a b', '#1x', '#x&quot;onclick=1', 'JaVaScRiPt:alert(1)', 'data:text/html,x', 'mailto:a@b.c', 'tel:123', '//evil.test']) assert.ok(!/href=/.test(run(`<a href="${h}">x</a>`)), h)
+  const ext = run('<a href="https://ok.test/x?y=1#z">x</a>'); assert.ok(ext.includes('href="https://ok.test/x?y=1#z"') && ext.includes('target="_blank"') && ext.includes('rel="noopener noreferrer"'))
+  assert.ok(run('<a href="http://ok.test">x</a>').includes('href="http://ok.test"'))
+})
 test('editor HTML: isolamento — só classes do documento passam; classes da interface (btn, modal, side, topbar...) são removidas', () => {
   const out = run(`<div class="doc-callout doc-warn btn modal side topbar menu-btn card prose">a</div><p class="doc-center nav-item list-item">b</p><table class="card"><tr><td class="doc-muted overlay">c</td></tr></table><img class="img-left img-sm shell" src="${IMG}">`)
   for (const bad of ['btn', 'modal', 'side', 'topbar', 'menu-btn', 'card', 'prose', 'nav-item', 'list-item', 'overlay', 'shell']) assert.ok(!out.includes(bad), `${bad}: ${out}`)

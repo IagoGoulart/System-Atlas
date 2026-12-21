@@ -6,19 +6,45 @@ export const clean = html => sanitizeHtml(html || '', { allowedTags: ['p', 'h2',
 
 // ===== Editor HTML (Avançado) — só para Documentos e Scripts =====
 // `clean` (acima) continua sendo o sanitizador do editor visual e das publicações, sem nenhuma alteração.
-// Aqui a whitelist é maior (títulos, tabelas, código...), mas continua fechada: nada de script, iframe, object, embed, form,
-// eventos inline, URLs javascript:/data:, id, name ou classes que não sejam as do próprio documento (isso isola o conteúdo da interface).
+// Aqui a whitelist é maior (títulos, tabelas, código, seções, estilos de aparência...), mas continua fechada: nada de script, iframe, object, embed, form,
+// eventos inline, URLs javascript:/data:, name, ids sem prefixo ou classes que não sejam as do próprio documento (isso isola o conteúdo da interface).
 export const DOC_CLASSES = ['img-left', 'img-right', 'img-center', 'img-sm', 'img-md', 'img-lg', 'doc-callout', 'doc-info', 'doc-warn', 'doc-danger', 'doc-success', 'doc-muted', 'doc-center', 'doc-right', 'doc-lead']
 const COLOR = [/^#[0-9a-f]{3}$/i, /^#[0-9a-f]{6}$/i, /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i]
-const ADV_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'div', 'span', 'blockquote', 'hr', 'img', 'a', 'pre', 'code']
+const ADV_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'div', 'span', 'blockquote', 'hr', 'img', 'a', 'pre', 'code',
+  'header', 'section', 'footer', 'nav', 'article', 'aside'] // só estrutura semântica: sem comportamento nenhum
+// Estilos inline permitidos: só propriedades de aparência, cada uma com valores FECHADOS (regex). Nada de position/top/left/z-index/transform/opacity/
+// filter/cursor, nada de url(), var(), calc(), gradientes, !important, valores negativos (não dá para sobrepor a interface) ou tamanhos gigantes.
+const LEN = '(?:0|\\d{1,3}(?:\\.\\d{1,2})?(?:px|em|rem)|(?:\\d{1,2}|100)(?:\\.\\d{1,2})?%)'; const TOK = '(?:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*\\))'
+const SPACE = [new RegExp(`^${LEN}(?: ${LEN}){0,3}$`)]; const MARGIN = [new RegExp(`^(?:${LEN}|auto)(?: (?:${LEN}|auto)){0,3}$`)]
+const BORDER = [new RegExp(`^${LEN} (?:solid|dashed|dotted) ${TOK}$`, 'i'), /^none$/i]
+const STYLES = { color: COLOR, 'background-color': COLOR, background: COLOR,
+  margin: MARGIN, 'margin-top': MARGIN, 'margin-right': MARGIN, 'margin-bottom': MARGIN, 'margin-left': MARGIN,
+  padding: SPACE, 'padding-top': SPACE, 'padding-right': SPACE, 'padding-bottom': SPACE, 'padding-left': SPACE,
+  border: BORDER, 'border-top': BORDER, 'border-right': BORDER, 'border-bottom': BORDER, 'border-left': BORDER, 'border-radius': SPACE,
+  'font-size': [/^\d{1,2}(?:\.\d{1,2})?(?:px|em|rem|%)$/], 'font-weight': [/^(normal|bold|[1-9]00)$/], 'font-style': [/^(normal|italic)$/], 'font-family': [/^[A-Za-z0-9 ,'"-]{1,100}$/],
+  'line-height': [/^\d(?:\.\d{1,2})?$/, /^\d{1,3}(?:\.\d{1,2})?(?:px|em|%)$/], 'letter-spacing': [/^(?:0|\d{1,2}(?:\.\d{1,2})?(?:px|em))$/],
+  'text-align': [/^(left|right|center|justify)$/], 'text-transform': [/^(none|uppercase|lowercase|capitalize)$/], 'text-decoration': [/^(none|underline|line-through)$/],
+  display: [/^(block|inline-block|inline)$/], 'box-sizing': [/^(border-box|content-box)$/],
+  'max-width': [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], width: [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], height: [/^\d{1,3}px$/] }
+// id: só nomes simples, sempre com o prefixo "d-" (um documento nunca colide com ids do sistema). Links "#algo" são reescritos para o mesmo prefixo,
+// então índices e "voltar ao topo" funcionam. Link externo: só http/https, em nova aba. Qualquer outro destino (relativo, javascript:, mailto...) perde o href.
+const ID = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/; const ns = v => ID.test(v) ? `d-${v}` : null
+const rewrite = (tagName, attribs) => {
+  const a = { ...attribs }
+  if (typeof a.style === 'string') a.style = a.style.replace(/!\s*important/gi, '') // sem !important: o documento não briga com as regras do tema
+  if ('id' in a) { const v = ns(a.id); if (v) a.id = v; else delete a.id }
+  if (tagName === 'a') { const h = (a.href || '').trim()
+    if (h.startsWith('#')) { const v = ns(h.slice(1)); if (v) a.href = `#${v}`; else delete a.href; delete a.target; delete a.rel }
+    else if (/^https?:\/\//i.test(h)) { a.rel = 'noopener noreferrer'; a.target = '_blank' }
+    else delete a.href }
+  return { tagName, attribs: a } }
 export const cleanAdvanced = html => sanitizeHtml(html || '', {
   allowedTags: ADV_TAGS,
-  allowedAttributes: { a: ['href', 'target', 'rel'], img: ['src', 'alt'], td: ['colspan', 'rowspan', 'style'], th: ['colspan', 'rowspan', 'style'], '*': ['style', 'class'] },
-  // Só estes estilos inline, e só com valores fechados. Nada de position, width/height, background, display, z-index, url()...
-  allowedStyles: { '*': { color: COLOR, 'text-align': [/^(left|right|center|justify)$/], 'font-weight': [/^(normal|bold|[1-9]00)$/], 'font-style': [/^(normal|italic)$/], 'text-decoration': [/^(none|underline|line-through)$/] } },
+  allowedAttributes: { a: ['href', 'target', 'rel'], img: ['src', 'alt'], td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'], '*': ['style', 'class', 'id'] },
+  allowedStyles: { '*': STYLES },
   allowedClasses: { '*': DOC_CLASSES },
   allowedSchemes: ['http', 'https'], allowProtocolRelative: false,
   exclusiveFilter: f => f.tag === 'img' && !mediaUrls.isImageUrl(f.attribs.src || ''), // imagem só se for upload do próprio sistema
-  transformTags: { a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer', target: '_blank' }) } })
+  transformTags: { '*': rewrite } })
 // Escolhe o sanitizador pelo editor usado. Qualquer valor desconhecido cai no visual (o comportamento de sempre).
 export const cleanFor = editor => editor === 'html' ? cleanAdvanced : clean
