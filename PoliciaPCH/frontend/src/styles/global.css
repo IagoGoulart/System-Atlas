@@ -454,3 +454,6 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 @media(max-width:900px){.hx-body{grid-template-columns:minmax(0,1fr)}.hx-tabs{display:flex}.hx-pane[data-hidden="true"]{display:none}.hx-code,.hx-prev{height:380px}}
 /* Âncoras de documento (#capitulo): o cabeçalho fixo não cobre o título de destino */
 .prose [id]{scroll-margin-top:84px}
+/* Documentos feitos no editor HTML controlam o próprio layout: a largura de leitura (68ch) só vale para texto corrido solto no documento.
+   Parágrafos dentro de div/section/header/footer/tabelas usam a largura que o autor definiu. Documentos do editor visual não têm esses elementos: não mudam. */
+.prose :is(div,header,section,footer,nav,article,aside,td,th) p{max-width:none}

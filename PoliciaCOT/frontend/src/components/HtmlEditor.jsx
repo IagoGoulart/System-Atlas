@@ -93,10 +93,9 @@ export default function HtmlEditor({ label = 'Conteúdo', value = '', onChange }
           <div className="hx-foot"><span id="hx-hint" className="hint">Dica: o código é filtrado ao salvar. Scripts, iframes, eventos (onclick…) e links perigosos são removidos.</span><span className={`hint ${value.length > MAX * 0.95 ? 'hx-warn' : ''}`}>{value.length.toLocaleString('pt-BR')} / {MAX.toLocaleString('pt-BR')}</span></div>
         </div>
         <div className="hx-pane" data-hidden={pane !== 'preview'}>
-          <div className="hx-prev card prose" aria-label="Pré-visualização" aria-live="polite">
-            {prevState === 'idle' && <p className="meta">A pré-visualização aparece aqui enquanto você escreve.</p>}
-            {prev && <div dangerouslySetInnerHTML={{ __html: prev }} />}
-          </div>
+          {prev
+            ? <div className="hx-prev card prose" aria-label="Pré-visualização" aria-live="polite" dangerouslySetInnerHTML={{ __html: prev }} />
+            : <div className="hx-prev card prose" aria-label="Pré-visualização" aria-live="polite"><p className="meta">A pré-visualização aparece aqui enquanto você escreve.</p></div>}
           <div className="hx-foot"><span className="hint">{prevState === 'loading' ? 'Atualizando a pré-visualização…' : prevState === 'error' ? 'Não foi possível atualizar a pré-visualização. Mostrando a última versão.' : 'Esta é exatamente a versão filtrada que será salva.'}</span></div>
         </div>
       </div>
