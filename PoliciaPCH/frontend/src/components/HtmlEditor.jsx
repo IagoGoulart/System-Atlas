@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bold, Code, Heading1, Heading2, ImagePlus, Info, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Minus, Quote, Table } from 'lucide-react'
 import { api, uploadImage } from '../services/api.js'
 import { useToast } from './ui/index.js'
+import DocBody from './DocBody.jsx'
 
 // Editor HTML (Avançado) de Documentos e Scripts. Só edita o TEXTO do código: nada que se digita aqui é renderizado direto.
 // A pré-visualização vem do servidor, que passa o código pelo mesmo sanitizador usado ao salvar (o que se vê é o que será salvo).
@@ -94,7 +95,7 @@ export default function HtmlEditor({ label = 'Conteúdo', value = '', onChange }
         </div>
         <div className="hx-pane" data-hidden={pane !== 'preview'}>
           {prev
-            ? <div className="hx-prev card prose" aria-label="Pré-visualização" aria-live="polite" dangerouslySetInnerHTML={{ __html: prev }} />
+            ? <DocBody className="hx-prev" aria-label="Pré-visualização" aria-live="polite" html={prev} />
             : <div className="hx-prev card prose" aria-label="Pré-visualização" aria-live="polite"><p className="meta">A pré-visualização aparece aqui enquanto você escreve.</p></div>}
           <div className="hx-foot"><span className="hint">{prevState === 'loading' ? 'Atualizando a pré-visualização…' : prevState === 'error' ? 'Não foi possível atualizar a pré-visualização. Mostrando a última versão.' : 'Esta é exatamente a versão filtrada que será salva.'}</span></div>
         </div>

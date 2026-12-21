@@ -1,0 +1,9 @@
+/* Documento HTML ocupando o cartão inteiro. O !important vence a largura e a margem escritas no style="" do documento. */
+.prose .doc-fit{width:auto !important;min-width:0 !important;max-width:none !important;margin-left:0 !important;margin-right:0 !important}
+
+/* Só quando o documento tem fundo próprio: tira a margem interna do cartão (topo, laterais e base). */
+.card.prose.prose--bleed{padding:0}
+.prose--bleed .doc-fit:first-child{margin-top:0 !important;border-top-left-radius:0 !important;border-top-right-radius:0 !important}
+.prose--bleed .doc-fit:last-child{margin-bottom:0 !important;border-bottom-left-radius:0 !important;border-bottom-right-radius:0 !important}
+.prose--bleed .doc-wrap{padding:0 !important;border:0 !important}
+.prose--bleed>br,.prose--bleed>p:empty{display:none}
