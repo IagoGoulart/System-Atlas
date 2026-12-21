@@ -37,6 +37,12 @@ test('script: mesma regra (html avançado / visual / ausente)', async () => {
   const v = await call(content.scrCreate, { body: scrIn() }); assert.equal(v.status, 201); assert.ok(!db.state.scr.get(v.json.id).body.includes('<table'))
   const u = await call(content.scrUpdate, { params: { id: String(h.json.id) }, body: scrIn({ editor: 'html', title: 'Outro' }) }); assert.equal(u.status, 200); assert.ok(db.state.scr.get(h.json.id).body.includes('<h1>'))
 })
+test('salvar de novo o corpo que o editor reabre NÃO muda nada (ids com prefixo não acumulam, nada é perdido a cada edição)', async () => {
+  const body = '<div id="cot-progressao" style="background:#102943;color:#ffffff;padding:10px"><a href="#cot-progressao">ir</a><table><tr><td style="border:1px solid #111">a</td></tr></table></div>'
+  const c = await call(content.docCreate, { body: docIn({ editor: 'html', body }) }); assert.equal(c.status, 201); const id = String(c.json.id); const first = db.state.doc.get(Number(id)).body
+  for (let i = 0; i < 5; i++) { const u = await call(content.docUpdate, { params: { id }, body: docIn({ editor: 'html', body: db.state.doc.get(Number(id)).body }) }); assert.equal(u.status, 200) }
+  assert.equal(db.state.doc.get(Number(id)).body, first); assert.ok(!/d-d-/.test(first) && first.includes('id="d-cot-progressao"'))
+})
 test('publicações NÃO mudam: continuam com o sanitizador antigo e ignoram qualquer campo editor', async () => {
   const c = await call(content.pubCreate, { body: { title: 'Titulo teste', summary: 'Resumo teste', body: RICH, editor: 'html', imageUrl: null, important: false } }); assert.equal(c.status, 201)
   const b = db.state.pub.get(c.json.id).body; assert.ok(!b.includes('<table') && !b.includes('<h1') && !b.includes('<script'))

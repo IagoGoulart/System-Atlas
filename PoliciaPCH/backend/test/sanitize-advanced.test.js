@@ -31,7 +31,7 @@ test('editor HTML: URLs perigosas (javascript:, data:, vbscript:, file:, ofuscad
 })
 
 test('editor HTML: CSS inline — propriedades de aparência passam com valores seguros', () => {
-  const css = 'color:#ff0000;background-color:#102943;background:#f5f7fa;text-align:center;font-weight:800;font-style:italic;text-decoration:underline;text-transform:uppercase;font-size:24px;line-height:1.7;letter-spacing:3px;font-family:Georgia,serif;margin:0 auto;padding:10px 16px;padding-bottom:8px;border:2px solid #caa66b;border-left:4px solid rgb(1,2,3);border-radius:12px 12px 0 0;display:inline-block;box-sizing:border-box;max-width:900px;width:50%;height:1px'
+  const css = 'color:#ff0000;background-color:#102943;background:#f5f7fa;text-align:center;font-weight:800;font-style:italic;text-decoration:underline;text-transform:uppercase;font-size:24px;line-height:1.7;letter-spacing:3px;font-family:Georgia,serif;margin:0 auto;padding:10px 16px;padding-bottom:8px;border:2px solid #caa66b;border-left:4px solid rgb(1,2,3);border-radius:12px 12px 0 0;display:inline-block;box-sizing:border-box;max-width:900px;width:50%;height:1px;min-width:100px;white-space:nowrap;vertical-align:top;border-collapse:collapse;table-layout:fixed'
   const out = run(`<div style="${css}">ok</div>`); const n = (out.match(/;/g) || []).length + 1
   assert.equal(n, css.split(';').length, `todas as declarações seguras devem ficar: ${out}`)
 })
@@ -39,7 +39,7 @@ test('editor HTML: CSS inline — valores e propriedades perigosos são descarta
   const bad = ['position:fixed', 'position:absolute', 'top:0', 'left:0', 'right:0', 'bottom:0', 'z-index:99999', 'transform:scale(9)', 'opacity:0', 'filter:blur(9px)', 'cursor:pointer', 'pointer-events:none', 'float:left', 'overflow:hidden', 'content:"x"', 'visibility:hidden',
     'display:none', 'display:flex', 'display:grid', 'width:100vw', 'height:100vh', 'width:9999px', 'max-width:99999px', 'font-size:999px', 'font-size:99vw', 'margin:-999px', 'margin-left:-10px', 'padding:9999px', 'padding:500%', 'margin:101%', 'width:101%', 'width:1601px', 'max-width:2000px', 'padding:-5px', 'border-radius:9999px',
     'background:url(https://evil.test/x.png)', 'background-image:url(x)', 'background:linear-gradient(red,blue)', 'background:red', 'color:red', 'color:var(--text)', 'color:expression(alert(1))', 'color:url(javascript:alert(1))', 
-    'font-family:url(x)', 'font-family:expression(alert(1))', 'border:1px solid url(x)', 'border:1px solid red', 'margin:calc(100% - 1px)', 'line-height:var(--x)', 'behavior:url(x.htc)', '-moz-binding:url(x)', 'animation:x 1s', 'transition:all 1s', 'resize:both', 'clip-path:circle(1px)']
+    'font-family:url(x)', 'font-family:expression(alert(1))', 'border:1px solid url(x)', 'border:1px solid red', 'margin:calc(100% - 1px)', 'line-height:var(--x)', 'behavior:url(x.htc)', '-moz-binding:url(x)', 'animation:x 1s', 'white-space:pre', 'white-space:pre-wrap', 'vertical-align:-999px', 'vertical-align:super', 'border-collapse:inherit', 'table-layout:inherit', 'min-width:9999px', 'min-width:-5px', 'transition:all 1s', 'resize:both', 'clip-path:circle(1px)']
   for (const d of bad) { const out = run(`<p style="${d}">x</p>`); assert.ok(!/style=/.test(out), `deveria descartar "${d}": ${out}`) }
   assert.equal(run('<p style="color:#ff0000 !important;margin:0 !IMPORTANT">x</p>'), '<p style="color:#ff0000;margin:0">x</p>', '!important é removido, o valor seguro fica')
   assert.equal(run('<p style="font-family:Arial;position:fixed">x</p>'), '<p style="font-family:Arial">x</p>', 'tentativa de pegar carona no valor: só o seguro fica')
@@ -56,6 +56,17 @@ test('editor HTML: ids ganham o prefixo "d-" (sem colisão/clobbering com o sist
   assert.ok(out.includes('<a href="#d-cap-1">ir</a>') && out.includes('href="#d-root"'))
   assert.ok(!/ target=| rel=/.test(out.match(/<a href="#d-cap-1">[^]*?<\/a>/)[0]), 'âncora interna não abre nova aba')
   for (const bad of ['id="root"', 'id="hx-code"', 'id="a b"', 'id="1x"', 'onclick']) assert.ok(!out.includes(bad), bad)
+})
+test('editor HTML: ids e âncoras são idempotentes — salvar de novo (o editor reenvia o corpo já salvo) NÃO acumula o prefixo; e corrige documentos que já acumularam', () => {
+  const src = '<section id="cot-progressao"><a href="#cot-progressao">ir</a><a href="#outro">x</a></section><h2 id="outro">O</h2><p id="d-ja-prefixado">p</p><a href="#d-ja-prefixado">q</a>'
+  let s = run(src); const first = s
+  for (let i = 0; i < 6; i++) s = run(s)
+  assert.equal(s, first, 'após vários salvamentos o resultado não muda')
+  assert.ok(first.includes('id="d-cot-progressao"') && first.includes('href="#d-cot-progressao"') && first.includes('id="d-outro"') && first.includes('id="d-ja-prefixado"') && first.includes('href="#d-ja-prefixado"'))
+  assert.ok(!/d-d-/.test(first), 'nunca d-d-')
+  const stacked = run('<div id="d-d-d-d-cot-progressao"><a href="#d-d-d-d-cot-progressao">ir</a></div>')
+  assert.equal(stacked, '<div id="d-cot-progressao"><a href="#d-cot-progressao">ir</a></div>', 'prefixo acumulado volta a um só, id e link juntos')
+  for (const bad of ['d-', 'd-d-', 'd-1x', 'd- x']) assert.ok(!/id=/.test(run(`<p id="${bad}">x</p>`)), `id inválido ${bad}`)
 })
 test('editor HTML: links — só #âncora válida e http(s); relativos, javascript:, data:, mailto e âncoras estranhas perdem o destino', () => {
   for (const h of ['/login', '/api/auth/logout', '../x', 'x.html', '?a=1', '#', '#a b', '#1x', '#x&quot;onclick=1', 'JaVaScRiPt:alert(1)', 'data:text/html,x', 'mailto:a@b.c', 'tel:123', '//evil.test']) assert.ok(!/href=/.test(run(`<a href="${h}">x</a>`)), h)

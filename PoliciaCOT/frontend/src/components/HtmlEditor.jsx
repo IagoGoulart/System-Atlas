@@ -90,7 +90,7 @@ export default function HtmlEditor({ label = 'Conteúdo', value = '', onChange }
             <div className="hx-layer" aria-hidden="true"><pre ref={layer} dangerouslySetInnerHTML={{ __html: hl }} /></div>
             <textarea id="hx-code" ref={ta} value={value} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" maxLength={MAX} aria-describedby="hx-hint" onChange={e => onChange(e.target.value)} onScroll={sync} />
           </div>
-          <div className="hx-foot"><span id="hx-hint" className="hint">Dica: o código é filtrado ao salvar. Scripts, iframes, eventos (onclick…) e links perigosos são removidos.</span><span className={`hint ${value.length > MAX * 0.95 ? 'hx-warn' : ''}`}>{value.length.toLocaleString('pt-BR')} / {MAX.toLocaleString('pt-BR')}</span></div>
+          <div className="hx-foot"><span id="hx-hint" className="hint">Dica: o código é filtrado ao salvar. Scripts, iframes, eventos (onclick…) e links perigosos são removidos.</span><span className={`hint hx-count ${value.length > MAX * 0.95 ? 'hx-warn' : ''}`}>{value.length.toLocaleString('pt-BR')} / {MAX.toLocaleString('pt-BR')}</span></div>
         </div>
         <div className="hx-pane" data-hidden={pane !== 'preview'}>
           {prev

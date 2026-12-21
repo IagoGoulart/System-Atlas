@@ -25,10 +25,13 @@ const STYLES = { color: COLOR, 'background-color': COLOR, background: COLOR,
   'line-height': [/^\d(?:\.\d{1,2})?$/, /^\d{1,3}(?:\.\d{1,2})?(?:px|em|%)$/], 'letter-spacing': [/^(?:0|\d{1,2}(?:\.\d{1,2})?(?:px|em))$/],
   'text-align': [/^(left|right|center|justify)$/], 'text-transform': [/^(none|uppercase|lowercase|capitalize)$/], 'text-decoration': [/^(none|underline|line-through)$/],
   display: [/^(block|inline-block|inline)$/], 'box-sizing': [/^(border-box|content-box)$/],
-  'max-width': [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], width: [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], height: [/^\d{1,3}px$/] }
+  'white-space': [/^(nowrap|normal)$/], 'vertical-align': [/^(top|middle|bottom|baseline)$/], 'border-collapse': [/^(collapse|separate)$/], 'table-layout': [/^(auto|fixed)$/],
+  'min-width': [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], 'max-width': [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], width: [/^(?:\d{1,2}|100)%$/, /^(?:\d{1,3}|1[0-5]\d{2}|1600)px$/], height: [/^\d{1,3}px$/] }
 // id: só nomes simples, sempre com o prefixo "d-" (um documento nunca colide com ids do sistema). Links "#algo" são reescritos para o mesmo prefixo,
 // então índices e "voltar ao topo" funcionam. Link externo: só http/https, em nova aba. Qualquer outro destino (relativo, javascript:, mailto...) perde o href.
-const ID = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/; const ns = v => ID.test(v) ? `d-${v}` : null
+// IDEMPOTENTE: o editor mostra o corpo já salvo (ids com "d-") e salvar de novo sanitiza outra vez. Por isso tira qualquer "d-" já existente antes de pôr um só
+// (e assim também corrige documentos que já acumularam "d-d-d-"). Sem isso o prefixo crescia a cada salvamento.
+const ID = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/; const ns = v => { const base = v.replace(/^(?:d-)+/, ''); return ID.test(base) ? `d-${base}` : null }
 const rewrite = (tagName, attribs) => {
   const a = { ...attribs }
   if (typeof a.style === 'string') a.style = a.style.replace(/!\s*important/gi, '') // sem !important: o documento não briga com as regras do tema

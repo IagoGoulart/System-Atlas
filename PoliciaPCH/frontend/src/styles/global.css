@@ -426,7 +426,12 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 /* Valem só dentro de .prose (o conteúdo do documento) e usam as variáveis de tema, então funcionam no claro e no escuro.
    Documentos antigos não têm nenhum destes elementos (o sanitizador do editor visual os remove), então não mudam de aparência. */
 .prose h1{font-size:22px;margin:0 0 12px}.prose h1:not(:first-child){margin-top:24px}.prose h4,.prose h5,.prose h6{font-size:14px;margin:14px 0 6px}
-.prose table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:0 0 14px}
+.prose{overflow-x:auto}
+.prose table{max-width:100%;border-collapse:collapse;margin:0 0 14px}
+/* O sistema quebra palavras longas em qualquer ponto (.prose{overflow-wrap:anywhere}); em tabela isso deixa a coluna encolher até uma letra. Aqui a palavra inteira manda. */
+.prose :is(th,td){overflow-wrap:normal;word-break:normal}
+/* Etiqueta/selo que quebra de linha mantém cantos e espaçamento em cada pedaço (só afeta elementos com fundo/borda/padding: documentos antigos não têm) */
+.prose :is(span,a,strong,em,code){-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .prose th,.prose td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}.prose th{background:var(--panel);font-weight:600}
 .prose pre{margin:0 0 14px;padding:12px 14px;max-width:100%;overflow:auto;white-space:pre;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text)}
 .prose code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;padding:1px 5px;border-radius:4px;background:var(--panel)}.prose pre code{padding:0;background:none}
@@ -457,3 +462,7 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 /* Documentos feitos no editor HTML controlam o próprio layout: a largura de leitura (68ch) só vale para texto corrido solto no documento.
    Parágrafos dentro de div/section/header/footer/tabelas usam a largura que o autor definiu. Documentos do editor visual não têm esses elementos: não mudam. */
 .prose :is(div,header,section,footer,nav,article,aside,td,th) p{max-width:none}
+/* Aba selecionada legível no tema escuro (a cor primária é verde escuro: 1,7:1 sobre o fundo; agora texto claro e sublinhado verde-claro) */
+html[data-theme='dark'] .tab.on{color:var(--text);border-color:var(--green)}
+/* contador do editor HTML: nunca quebra em duas linhas */
+.hx-count{white-space:nowrap;flex:none}
