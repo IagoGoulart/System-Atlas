@@ -11,3 +11,10 @@ test('recusado: só depois de 7 dias (stale); senha e código não contam', () =
 test('outros status (ativo, suspenso, desligado, bloqueado) nunca reiniciam', () => { for (const status of ['ativo', 'suspenso', 'desligado', 'bloqueado']) assert.equal(can({ ...base, status, live: false, owner: true, stale: true }), false, status) })
 test('mensagens de recusa distinguem "aguardando aprovação" de "em andamento"', () => { assert.match(msg({ status: 'pendente', verified: true }), /aguardando aprovação/); assert.match(msg({ status: 'pendente', verified: false }), /mesma senha/); assert.equal(msg({ status: 'ativo', verified: true }), 'Já existe um cadastro para este nickname.') })
 test('limite de tentativas continua 5', () => assert.equal(MAX_ATTEMPTS, 5))
+
+import { mottoHasCode } from '../src/utils/registration.js'
+import nodeTest from 'node:test'; import nodeAssert from 'node:assert/strict'
+nodeTest('código digitado à mão: sem hífen, travessão, espaços ou minúsculas é aceito; letra errada não', () => {
+  for (const m of ['ATLAS9RBVCTBE', 'atlas – 9rbv ctbe', 'Atlas—9RBVCTBE']) nodeAssert.ok(mottoHasCode(m, 'ATLAS-9RBVCTBE'), m)
+  nodeAssert.ok(!mottoHasCode('ATLAS-9RBVCTBF', 'ATLAS-9RBVCTBE'))
+})
