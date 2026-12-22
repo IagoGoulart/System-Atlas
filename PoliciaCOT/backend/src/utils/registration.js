@@ -10,3 +10,8 @@ export const restartDeniedMessage = ({ status, verified }) => status === 'penden
   ? 'Seu cadastro já foi enviado e está aguardando aprovação da administração.'
   : status === 'pendente' ? 'Já existe um cadastro em andamento para este nickname. Use a mesma senha que você criou para gerar um novo código ou aguarde o código atual expirar.'
   : 'Já existe um cadastro para este nickname.'
+// Comparação da missão do Habbo: ignora maiúsculas/minúsculas, espaços e caracteres invisíveis (comum ao digitar no celular).
+const compact = s => String(s ?? '').normalize('NFKC').replace(/[\s\p{Cf}]/gu, '').toUpperCase()
+export const mottoHasCode = (motto, code) => Boolean(code) && compact(motto).includes(compact(code))
+// Mostra o que o sistema LEU no Habbo (a missão é pública), para a pessoa saber se a alteração já chegou.
+export const mottoMismatchMessage = motto => `Não encontramos o código na sua missão. ${String(motto ?? '').trim() ? `O Habbo nos mostrou a missão: "${String(motto).trim().slice(0, 60)}".` : 'O Habbo nos mostrou a missão vazia.'} Confira se salvou, aguarde cerca de um minuto e tente de novo.`

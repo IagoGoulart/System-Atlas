@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import crypto from 'node:crypto'; import { z } from 'zod'; import { MAX_ATTEMPTS, canRestartRegistration, restartDeniedMessage } from '../utils/registration.js'
+import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken'; import crypto from 'node:crypto'; import { z } from 'zod'; import { MAX_ATTEMPTS, canRestartRegistration, restartDeniedMessage, mottoHasCode, mottoMismatchMessage } from '../utils/registration.js'
 import { q, tx } from '../config/database.js'; import { env } from '../config/env.js'; import { AppError, wrap } from '../utils/http.js'; import { getHabboUser, NICK_RE } from '../utils/habbo.js'
 import { audit } from '../utils/log.js'; import { checkVpn } from '../utils/vpn.js'; import { COOKIE, cookieOptions, loadUser } from '../middlewares/auth.js'
 const clientIp = req => req.clientIp || null
@@ -40,13 +40,24 @@ export const verify = wrap(async (req, res) => {
   const b = z.object({ nick, purpose: z.enum(['cadastro', 'recuperacao']) }).parse(req.body)
   const [u] = await q('select id,habbo_unique_id,token_version from users where nick=$1', [b.nick]); if (!u) throw new AppError(400, NO_CODE)
   const [row] = await q('select id,code,attempts from verification_codes where user_id=$1 and purpose=$2 and used_at is null and expires_at>now() order by id desc limit 1', [u.id, b.purpose])
-  if (!row) throw new AppError(400, 'O código expirou. Volte e gere um novo.'); if (row.attempts >= MAX_ATTEMPTS) throw new AppError(429, 'Muitas tentativas. Volte e gere um novo código.')
-  await q('update verification_codes set attempts=attempts+1 where id=$1', [row.id])
-  const habbo = await getHabboUser(b.nick)
+  if (!row) throw new AppError(400, 'O código expirou. Volte e gere um novo.')
+  // Conta a tentativa de forma atômica: cliques simultâneos não passam do limite.
+  const counted = await q(`update verification_codes set attempts=attempts+1 where id=$1 and used_at is null and attempts<${MAX_ATTEMPTS} returning id`, [row.id])
+  if (!counted.length) throw new AppError(429, 'Muitas tentativas. Volte e gere um novo código.')
+  const habbo = await getHabboUser(b.nick, { fresh: true })
   if (!habbo) { await q('update verification_codes set attempts=greatest(attempts-1,0) where id=$1', [row.id]); throw new AppError(503, 'Não conseguimos consultar o Habbo agora. Tente de novo em instantes.') } // falha do Habbo não gasta tentativa
-  if (habbo.uniqueId !== u.habbo_unique_id || !habbo.motto.includes(row.code)) throw new AppError(400, NO_CODE)
-  await q('update verification_codes set used_at=now() where id=$1', [row.id])
-  if (b.purpose === 'cadastro') { await q('update users set habbo_verified_at=now(),updated_at=now() where id=$1', [u.id]); return res.json({ ok: true }) }
+  const reason = habbo.uniqueId !== u.habbo_unique_id ? 'habbo_id_diferente' : !mottoHasCode(habbo.motto, row.code) ? 'codigo_ausente_na_missao' : null
+  if (reason) { // registra o motivo (sem o código) para a falha poder ser diagnosticada no log do servidor
+    console.warn(JSON.stringify({ event: 'habbo_verify_failed', userId: u.id, purpose: b.purpose, reason, mottoLength: habbo.motto.length }))
+    throw new AppError(400, reason === 'habbo_id_diferente' ? 'A conta do Habbo com esse nickname não é a mesma do cadastro. Fale com a administração.' : mottoMismatchMessage(habbo.motto))
+  }
+  // Código usado e identidade verificada são gravados juntos: ou os dois, ou nenhum.
+  await tx(async c => {
+    const used = await c.query('update verification_codes set used_at=now() where id=$1 and used_at is null', [row.id])
+    if (used.rowCount !== 1) throw new AppError(400, 'O código expirou. Volte e gere um novo.') // já usado, ou trocado por um código mais novo
+    if (b.purpose === 'cadastro') await c.query('update users set habbo_verified_at=now(),updated_at=now() where id=$1', [u.id])
+  })
+  if (b.purpose === 'cadastro') return res.json({ ok: true })
   res.json({ ok: true, resetToken: jwt.sign({ sub: u.id, purpose: 'reset', tv: u.token_version }, env.JWT_SECRET, { expiresIn: '10m', algorithm: 'HS256' }) })
 })
 export const login = wrap(async (req, res) => {

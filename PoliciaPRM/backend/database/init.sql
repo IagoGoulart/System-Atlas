@@ -34,7 +34,7 @@ create table users (
   id int generated always as identity primary key,
   nick citext not null unique check (nick ~ '^[A-Za-z0-9._=?!@:,-]{1,30}$'),
   habbo_unique_id text not null unique,
-  password_hash text not null, real_name text,
+  password_hash text, real_name text, -- sem senha = perfil pendente de contratado que ainda não se cadastrou
   status text not null default 'pendente' check (status in ('pendente','ativo','suspenso','desligado','bloqueado','recusado')),
   status_reason text, status_changed_at timestamptz, status_changed_by int references users(id),
   rank_id int references ranks(id), joined_at date,
