@@ -1,5 +1,6 @@
 // Regras do cadastro em funções puras (testáveis sem banco). Quem usa: auth.controller.js (register).
 export const MAX_ATTEMPTS = 5
+export const CODE_MINUTES = 30 // folga para quem usa o celular e alterna entre o site e o Habbo
 // Um cadastro ainda NÃO verificado pela missão do Habbo pode ser reiniciado (novo código) quando:
 //  - o código atual já não serve (expirou ou gastou as tentativas): senão a pessoa fica presa até 30 min sem conseguir concluir; ou
 //  - quem pede sabe a senha que foi criada (é a mesma pessoa recomeçando: sem espera); ou
