@@ -45,7 +45,7 @@ function readRawBody(req) {
 }
 
 export default async function handler(req, res) {
-  const backendBase = (process.env.BACKEND_URL || process.env.API_URL || 'https://policia-pch-api.onrender.com').replace(/\/$/, '')
+  const backendBase = (process.env.BACKEND_URL || process.env.API_URL || 'https://system-atlas-900m.onrender.com').replace(/\/$/, '')
   const secret = process.env.ATLAS_PROXY_SECRET
 
   if (!secret) {
