@@ -48,7 +48,7 @@ export const verify = wrap(async (req, res) => {
   // Conta a tentativa de forma atômica: cliques simultâneos não passam do limite.
   const counted = await q(`update verification_codes set attempts=attempts+1 where id=$1 and used_at is null and attempts<${MAX_ATTEMPTS} returning attempts`, [row.id])
   if (!counted.length) throw new AppError(429, 'Muitas tentativas. Volte e gere um novo código.')
-  const habbo = await getHabboUser(b.nick, { fresh: true })
+  const habbo = await getHabboUser(b.nick)
   if (!habbo) { await q('update verification_codes set attempts=greatest(attempts-1,0) where id=$1', [row.id]); throw new AppError(503, 'Não conseguimos consultar o Habbo agora. Tente de novo em instantes.') } // falha do Habbo não gasta tentativa
   const reason = habbo.uniqueId !== u.habbo_unique_id ? 'habbo_id_diferente' : !mottoHasCode(habbo.motto, row.code) ? 'codigo_ausente_na_missao' : null
   if (reason) { // registra o motivo (sem o código) para a falha poder ser diagnosticada no log do servidor
