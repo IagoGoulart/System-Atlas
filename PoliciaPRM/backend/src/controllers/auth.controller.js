@@ -29,7 +29,7 @@ export const register = wrap(async (req, res) => {
     if (!ex) id = (await c.query("insert into users(nick,habbo_unique_id,password_hash,status) values($1,$2,$3,'pendente') returning id", [habbo.name, habbo.uniqueId, hash])).rows[0].id
     // Perfil pendente criado por uma contratação (sem conta ainda): o cadastro se liga a ELE, sem criar outro e sem perder patente/histórico.
     else if (!ex.password_hash && ['pendente', 'sem_conta'].includes(ex.status)) { id = ex.id; await c.query("update users set password_hash=$1,nick=$2,status='pendente',habbo_verified_at=null,updated_at=now() where id=$3", [hash, habbo.name, id]) }
-    else if (canRestartRegistration({ status: ex.status, verified: ex.verified, live: ex.live, stale: ex.stale, owner: ex.password_hash ? await bcrypt.compare(b.password, ex.password_hash) : false })) { id = ex.id; await c.query("update users set password_hash=$1,status='pendente',habbo_verified_at=null,updated_at=now() where id=$2", [hash, id]) }
+    else if (canRestartRegistration({ status: ex.status, verified: ex.verified, live: ex.live, stale: ex.stale, owner: ex.password_hash ? await bcrypt.compare(b.password, ex.password_hash) : false })) { id = ex.id; await c.query("update users set password_hash=$1,nick=$2,status='pendente',habbo_verified_at=null,updated_at=now() where id=$3", [hash, habbo.name, id]) } // o nick pode ter mudado no Habbo: o verificar procura por ele
     else throw new AppError(409, restartDeniedMessage(ex))
     await c.query("delete from verification_codes where user_id=$1 and purpose='cadastro'", [id])
     await c.query("insert into verification_codes(user_id,purpose,code,expires_at) values($1,'cadastro',$2,now()+make_interval(mins=>$3))", [id, code, CODE_MINUTES])

@@ -5,8 +5,8 @@ export const CODE_MINUTES = 30 // folga para quem usa o celular e alterna entre 
 //  - o código atual já não serve (expirou ou gastou as tentativas): senão a pessoa fica presa até 30 min sem conseguir concluir; ou
 //  - quem pede sabe a senha que foi criada (é a mesma pessoa recomeçando: sem espera); ou
 //  - o cadastro está parado há 30 min (regra antiga).
-// Cadastro já verificado NUNCA é reiniciado (está aguardando aprovação). Recusado só depois de 7 dias.
-export const canRestartRegistration = ({ status, verified, live, stale, owner }) => status === 'recusado' ? Boolean(stale) : status === 'pendente' && !verified && (Boolean(stale) || !live || Boolean(owner))
+// Cadastro já verificado NUNCA é reiniciado (está aguardando aprovação). Recusado pode pedir de novo na hora (passa outra vez pela verificação e pela aprovação).
+export const canRestartRegistration = ({ status, verified, live, stale, owner }) => status === 'recusado' ? true : status === 'pendente' && !verified && (Boolean(stale) || !live || Boolean(owner))
 export const restartDeniedMessage = ({ status, verified }) => status === 'pendente' && verified
   ? 'Seu cadastro já foi enviado e está aguardando aprovação da administração.'
   : status === 'pendente' ? 'Já existe um cadastro em andamento para este nickname. Use a mesma senha que você criou para gerar um novo código ou aguarde o código atual expirar.'
