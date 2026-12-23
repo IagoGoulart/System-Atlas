@@ -97,6 +97,30 @@ function periodLabel(value, groupBy) {
   return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
+// Ano sob o primeiro mês e sob cada janeiro.
+function periodYear(value, groupBy, index) {
+  const date = localDate(value)
+  if (!date || groupBy !== 'month') return ''
+  return index === 0 || date.getMonth() === 0 ? String(date.getFullYear()) : ''
+}
+
+// Texto completo mostrado ao passar o mouse ou focar a barra.
+function periodTip(value, groupBy) {
+  const date = localDate(value)
+  if (!date) return '—'
+
+  if (groupBy === 'month') {
+    return date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  }
+
+  if (groupBy === 'week') {
+    const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 6)
+    return `${periodLabel(value, 'day')} a ${periodLabel(end, 'day')}`
+  }
+
+  return date.toLocaleDateString('pt-BR')
+}
+
 function formatDate(value) {
   const date = localDate(value)
   return date ? date.toLocaleDateString('pt-BR') : '—'
@@ -415,10 +439,14 @@ export default function Finance() {
                 <p className="meta finance-chart-desc">{periodDescription[groupBy]}</p>
 
                 <BarChart
+                  color="var(--secondary)"
                   labels={(summary.periods || []).map(item => periodLabel(item.period, groupBy))}
                   values={(summary.periods || []).map(item => Number(item.cashCents) / 100 || 0)}
-                  unit="R$"
-                  maxAxisLabels={7}
+                  maxAxisLabels={groupBy === 'month' ? 12 : 7}
+                  subLabels={(summary.periods || []).map((item, index) => periodYear(item.period, groupBy, index))}
+                  tips={(summary.periods || []).map(item => `${periodTip(item.period, groupBy)}: ${money(item.cashCents)}`)}
+                  formatValue={value => money(value * 100)}
+                  hideZeros
                   emptyText="Sem gastos neste período."
                 />
               </section>
@@ -431,8 +459,11 @@ export default function Finance() {
                   labels={(summary.periods || []).map(item => periodLabel(item.period, groupBy))}
                   values={(summary.periods || []).map(item => Number(item.coins) || 0)}
                   color="var(--secondary)"
-                  unit="câmbios"
-                  maxAxisLabels={7}
+                  maxAxisLabels={groupBy === 'month' ? 12 : 7}
+                  subLabels={(summary.periods || []).map((item, index) => periodYear(item.period, groupBy, index))}
+                  tips={(summary.periods || []).map(item => `${periodTip(item.period, groupBy)}: ${count(item.coins)} câmbios`)}
+                  formatValue={count}
+                  hideZeros
                   emptyText="Sem câmbios neste período."
                 />
               </section>

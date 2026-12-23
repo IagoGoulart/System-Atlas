@@ -466,3 +466,23 @@ html[data-theme='dark'] .profile-banner-choice.selected{border-color:var(--prima
 html[data-theme='dark'] .tab.on{color:var(--text);border-color:var(--green)}
 /* contador do editor HTML: nunca quebra em duas linhas */
 .hx-count{white-space:nowrap;flex:none}
+
+/* Avatares de corpo inteiro em listas: imagem em tamanho fixo, recortando só a margem transparente */
+.directory-avatar .avatar-full,.finance-person-cell .avatar-full,.directory-card .avatar-full{width:60px;height:100px;flex-shrink:0;border-radius:8px;background:var(--panel)}
+.directory-avatar .avatar-full img,.finance-person-cell .avatar-full img,.directory-card .avatar-full img{width:64px;height:110px;max-width:none;max-height:none;flex:none}
+.member-status{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+/* Cartões de Finanças: 4, 2 ou 1 coluna, com o texto quebrando dentro do cartão */
+.finance-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.finance-kpis .kpi>div{min-width:0;grid-template-rows:auto;align-content:start;gap:4px}
+.finance-kpis .kpi b,.finance-kpis .kpi .meta,.finance-kpis .finance-delta{overflow-wrap:anywhere}
+.finance-kpis .kpi .ic{flex-shrink:0}
+@media(max-width:1300px){.finance-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.finance-kpis{grid-template-columns:minmax(0,1fr)}}
+/* Sugestões de nickname */
+.nick-search{position:relative;margin-bottom:12px}
+.nick-search .input input{flex:1;min-width:0}
+.nick-pop{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);z-index:45;max-height:320px;overflow-y:auto}
+.nick-pop .hs-i{background:var(--surface);color:var(--text)}
+.nick-pop .hs-i.on{background:var(--tint)}
+html[data-theme='dark'] .nick-pop .hs-i.on{background:var(--panel)}
+.nick-pop p{margin:0;padding:12px 14px}

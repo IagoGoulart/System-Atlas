@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'; import { Plus, Trash2, Save } from 'lucide-react'
-import { Avatar, Button, ConfirmModal, Field, Modal, PageHeader, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { useApi } from '../../hooks/useApi.js'; import { GROUPS as G2 } from '../../utils/perms.js'; import { api } from '../../services/api.js'
+import { useEffect, useRef, useState } from 'react'; import { Plus, Trash2, Save } from 'lucide-react'
+import { Avatar, Button, ConfirmModal, Field, Modal, PageHeader, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import NickSearch from '../../components/NickSearch.jsx'; import { useApi } from '../../hooks/useApi.js'; import { GROUPS as G2 } from '../../utils/perms.js'; import { api } from '../../services/api.js'
 const GROUPS = [['Portal', k => k === 'portal.view'], ...G2]
 export default function Roles() {
   const toast = useToast(); const { data: roles, loading, error, reload } = useApi('/roles'); const { data: cat } = useApi('/roles/permissions'); const list = roles || []
@@ -20,11 +20,13 @@ export default function Roles() {
     <ConfirmModal open={del} onClose={() => setDel(false)} tone="danger" title="Excluir cargo" confirmLabel="Excluir cargo" onConfirm={async () => { await run(() => api(`/roles/${r.id}`, { method: 'DELETE' }), 'Cargo excluído.'); setCur(null); setDel(false) }}><p style={{ margin: 0 }}>Excluir o cargo <strong>{r?.name}</strong>? Quem o possui perde as permissões dele.</p></ConfirmModal></>)
 }
 function AssignRoles({ roles }) { // Dar cargos a um militar: busca o militar e grava na API
-  const toast = useToast(); const [nick, setNick] = useState(''); const [u, setU] = useState(null); const [mine, setMine] = useState([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
-  const find = async () => { setErr(''); setU(null); try { const r = await api('/users/' + encodeURIComponent(nick.trim())); setU(r); setMine(r.roleIds || []) } catch (e) { setErr(e.message) } }
+  const toast = useToast(); const [nick, setNick] = useState(''); const [u, setU] = useState(null); const [mine, setMine] = useState([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [loading, setLoading] = useState(false); const last = useRef(0)
+  const change = v => { last.current++; setNick(v); setU(null); setErr(''); setLoading(false) }
+  const find = async target => { const id = ++last.current; setNick(target); setErr(''); setU(null); setLoading(true); try { const r = await api('/users/' + encodeURIComponent(target)); if (id !== last.current) return; setU(r); setMine(r.roleIds || []) } catch (e) { if (id === last.current) setErr(e.message) } finally { if (id === last.current) setLoading(false) } }
   const save = async () => { setBusy(true); try { await api(`/users/${u.id}/roles`, { method: 'PUT', body: { roleIds: mine } }); toast(`Cargos de ${u.nick} atualizados.`); setU(null); setNick(''); setMine([]) } catch (e) { toast(e.message, 'error') } finally { setBusy(false) } }
   return (<section className="card"><h2 style={{ fontSize: 16, marginBottom: 4 }}>Atribuir cargos a um militar</h2><p className="meta" style={{ margin: '0 0 12px' }}>Um militar pode ter vários cargos. As permissões de todos eles são somadas.</p>
-    <Field id="an" label="Nickname do militar" value={nick} onChange={e => setNick(e.target.value)} error={err} placeholder="Digite o nickname" /><Button disabled={!nick.trim()} onClick={find}>Buscar militar</Button>
+    <NickSearch id="an" label="Nickname do militar" value={nick} onChange={change} onSelect={find} error={err} />
+    {loading && <p className="meta" role="status">Carregando cargos…</p>}
     {u && <div style={{ marginTop: 16 }}><div className="row" style={{ marginBottom: 12 }}><Avatar nick={u.nick} size={44} /><div><strong>{u.nick}</strong><div className="meta">{u.rank}</div></div></div>
       <div className="row" style={{ flexWrap: 'wrap', marginBottom: 16 }}>{roles.map(x => <button key={x.id} className="chip" aria-pressed={mine.includes(x.id)} style={mine.includes(x.id) ? { background: 'var(--tint)', borderColor: 'var(--primary)', color: 'var(--primary)' } : null} onClick={() => setMine(m => m.includes(x.id) ? m.filter(i => i !== x.id) : [...m, x.id])}>{x.name}</button>)}</div>
       <Button variant="primary" loading={busy} onClick={save}>Salvar cargos</Button></div>}</section>)

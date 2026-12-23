@@ -2,10 +2,12 @@ import { z } from 'zod'; import { q, tx } from '../config/database.js'; import {
 
 const PAGE_SIZE = 20
 const CATEGORIES = ['pagamentos','eventos','premiacoes','mobis','outros']
+// O banco roda em UTC: depois das 21h em Brasília, current_date já seria o dia seguinte.
+const TODAY = "(now() at time zone 'America/Sao_Paulo')::date"
 const PERIODS = {
-  day: { start: '(current_date - 13)::date', end: 'current_date::date', step: "interval '1 day'", shift: "interval '14 days'" },
-  week: { start: "(date_trunc('week',current_date)::date - 77)", end: "date_trunc('week',current_date)::date", step: "interval '1 week'", shift: "interval '84 days'" },
-  month: { start: "(date_trunc('month',current_date)-interval '11 months')::date", end: "date_trunc('month',current_date)::date", step: "interval '1 month'", shift: "interval '12 months'" }
+  day: { start: `(${TODAY} - 13)::date`, end: `${TODAY}::date`, step: "interval '1 day'", shift: "interval '14 days'" },
+  week: { start: `(date_trunc('week',${TODAY})::date - 77)`, end: `date_trunc('week',${TODAY})::date`, step: "interval '1 week'", shift: "interval '84 days'" },
+  month: { start: `(date_trunc('month',${TODAY})-interval '11 months')::date`, end: `date_trunc('month',${TODAY})::date`, step: "interval '1 month'", shift: "interval '12 months'" }
 }
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -24,8 +26,8 @@ const expenseFields = z.object({
 })
 const expenseSchema = expenseFields.refine(value => value.amountCents > 0 || value.coins > 0, { message: 'Informe um valor em reais ou em câmbios.' })
 
-const periodWhere = period => `occurred_on >= ${period.start} and occurred_on <= current_date`
-const previousPeriodWhere = period => `occurred_on >= (${period.start} - ${period.shift})::date and occurred_on <= (current_date - ${period.shift})::date`
+const periodWhere = period => `occurred_on >= ${period.start} and occurred_on <= ${TODAY}`
+const previousPeriodWhere = period => `occurred_on >= (${period.start} - ${period.shift})::date and occurred_on <= (${TODAY} - ${period.shift})::date`
 
 export const summary = wrap(async (req, res) => {
   const { groupBy } = z.object({ groupBy: z.enum(['day','week','month']).default('month') }).parse(req.query)
@@ -70,7 +72,7 @@ export const summary = wrap(async (req, res) => {
     from finance_budgets b left join (
       select category,sum(cash_cents)::bigint "cashSpent",sum(coins)::bigint "coinsSpent"
       from finance_expenses
-      where occurred_on>=date_trunc('month',current_date)::date and occurred_on<=current_date and cancelled_at is null
+      where occurred_on>=date_trunc('month',${TODAY})::date and occurred_on<=${TODAY} and cancelled_at is null
       group by category
     ) a on a.category=b.category
     order by b.category`)
@@ -130,7 +132,7 @@ export const exportExpenses = wrap(async (req, res) => {
   const period = PERIODS[filters.groupBy]
   const buyerSearch = filters.buyer ? `%${like(filters.buyer)}%` : null
   const rows = await q(`${expenseListQuery}
-    where e.occurred_on >= ${period.start} and e.occurred_on <= current_date
+    where e.occurred_on >= ${period.start} and e.occurred_on <= ${TODAY}
       and e.cancelled_at is null
       and ($1::text is null or e.category=$1) and ($2::text is null or e.buyer_nick ilike $2)
     order by e.occurred_on desc,e.id desc`, [filters.category ?? null, buyerSearch])

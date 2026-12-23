@@ -114,6 +114,10 @@ export function BarChart({
   unit = "",
   maxAxisLabels,
   emptyText,
+  subLabels,
+  tips,
+  formatValue,
+  hideZeros,
 }) {
   const [hi, setHi] = useState(null);
   const w = 420,
@@ -125,6 +129,11 @@ export function BarChart({
   const labelStep = maxAxisLabels
     ? Math.max(1, Math.ceil(labels.length / maxAxisLabels))
     : 1;
+  // Conta a partir do último período: o mais recente sempre aparece, sem encostar no vizinho.
+  const showLabel = (i) => (labels.length - 1 - i) % labelStep === 0;
+  const show = (v) => (formatValue ? formatValue(v) : v);
+  const tipText = (i) =>
+    tips?.[i] ?? `${labels[i]}: ${values[i]} ${unit}`.trim();
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -152,7 +161,7 @@ export function BarChart({
               key={i}
               tabIndex={0}
               role={onBar ? "button" : "img"}
-              aria-label={`${labels[i]}: ${v} ${unit}${onBar ? ". Abrir registros" : ""}`}
+              aria-label={`${tipText(i)}${onBar ? ". Abrir registros" : ""}`}
               style={{ cursor: onBar ? "pointer" : "default", outline: "none" }}
               onMouseEnter={() => setHi(i)}
               onMouseLeave={() => setHi(null)}
@@ -182,28 +191,37 @@ export function BarChart({
                 style={{ fill: color }}
                 opacity={hi === null || hi === i ? 1 : 0.55}
               />
-              {(!maxAxisLabels ||
-                i % labelStep === 0 ||
-                i === labels.length - 1) && (
+              {showLabel(i) && !(hideZeros && Number(v) === 0) && (
                 <text
                   x={cx}
                   y={h - p - bh - 4}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="#374151"
+                  style={{ fill: "var(--text)" }}
                 >
-                  {v}
+                  {show(v)}
                 </text>
               )}
-              {(i % labelStep === 0 || i === labels.length - 1) && (
+              {showLabel(i) && (
                 <text
                   x={cx}
-                  y={h - 6}
+                  y={subLabels ? h - 11 : h - 6}
                   textAnchor="middle"
                   fontSize="11"
                   fill="#6B7280"
                 >
                   {labels[i]}
+                </text>
+              )}
+              {subLabels?.[i] && (
+                <text
+                  x={cx}
+                  y={h - 1}
+                  textAnchor="middle"
+                  fontSize="9"
+                  fill="#6B7280"
+                >
+                  {subLabels[i]}
                 </text>
               )}
             </g>
@@ -214,7 +232,7 @@ export function BarChart({
         <Tip
           x={p + hi * bw + bw / 2}
           y={h - p - (values[hi] / max) * (h - 2 * p) - 6}
-          text={`${labels[hi]}: ${values[hi]} ${unit}`.trim()}
+          text={tipText(hi)}
         />
       )}
     </svg>
