@@ -7,6 +7,7 @@ import { useTheme } from './ThemeContext.jsx'
 const DEF = {
   systemName: 'SYSTEM ATLAS',
   institutionalText: '',
+  loginTitle: '',
   logoUrl: null,
   primaryColor: '#1E463A',
   secondaryColor: '#2F6F5E',

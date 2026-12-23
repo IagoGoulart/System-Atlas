@@ -486,3 +486,15 @@ html[data-theme='dark'] .tab.on{color:var(--text);border-color:var(--green)}
 .nick-pop .hs-i.on{background:var(--tint)}
 html[data-theme='dark'] .nick-pop .hs-i.on{background:var(--panel)}
 .nick-pop p{margin:0;padding:12px 14px}
+
+/* Texto da tela de login: quebra palavras longas e não cresce sem limite */
+.login-title,.login-text{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.login-title{-webkit-line-clamp:3;line-clamp:3}
+.login-text{-webkit-line-clamp:8;line-clamp:8}
+/* O formulário fica sempre visível e centralizado, mesmo que o lado esquerdo seja mais alto que a tela */
+@media(min-width:881px){.auth-right{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;min-height:0;overflow-y:auto;justify-content:safe center}.auth-right>*{flex-shrink:0}}
+.login-preview-label{font-size:13px;font-weight:600}
+.login-preview{color:#fff;border-radius:12px;padding:20px}
+.login-preview .auth-eyebrow{margin:0 0 10px;font-size:10px}
+.login-preview h2{font-size:22px;line-height:1.2}
+.login-preview .lead{margin:10px 0 0;font-size:13px;line-height:1.6;color:#D4E5DD}

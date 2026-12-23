@@ -19,6 +19,7 @@ import AsyncView from "../../components/AsyncView.jsx";
 import { useApi } from "../../hooks/useApi.js";
 import { api, uploadImage } from "../../services/api.js";
 import { useSettings } from "../../context/SettingsContext.jsx";
+import LoginIntro from "../../components/LoginIntro.jsx";
 import { contrast, isHex, shade, tint } from "../../utils/color.js";
 
 const DEF_P = "#1E463A";
@@ -85,6 +86,7 @@ function Form({ s }) {
   const [v, setV] = useState({
     systemName: s.systemName || "",
     institutionalText: s.institutionalText || "",
+    loginTitle: s.loginTitle || "",
   });
 
   const [logo, setLogo] = useState(s.logoUrl || null);
@@ -301,6 +303,7 @@ function Form({ s }) {
         body: {
           systemName: v.systemName.trim(),
           institutionalText: v.institutionalText.trim(),
+          loginTitle: v.loginTitle.trim(),
           logoUrl,
           loginBgUrl,
           faviconUrl,
@@ -355,6 +358,16 @@ function Form({ s }) {
               hint="É também o nome da corporação em todo o sistema."
             />
 
+            <Field
+              id="login-title"
+              label="Título da tela de login"
+              placeholder="Ex.: Disciplina, hierarquia e equipe"
+              maxLength={60}
+              value={v.loginTitle}
+              onChange={(e) => setV({ ...v, loginTitle: e.target.value })}
+              hint={`Frase curta, em destaque. ${v.loginTitle.length}/60`}
+            />
+
             <div className="field">
               <label htmlFor="t">Texto institucional</label>
 
@@ -369,7 +382,17 @@ function Form({ s }) {
                 }
               />
 
-              <span className="hint">Aparece na tela de login.</span>
+              <span className="hint">
+                Parágrafo abaixo do título. {v.institutionalText.length}/300
+              </span>
+            </div>
+
+            <div className="field">
+              <span className="login-preview-label">Prévia da tela de login</span>
+              <div className="login-preview" style={{ background: isHex(p) ? p : DEF_P }}>
+                <LoginIntro title={v.loginTitle} text={v.institutionalText} />
+              </div>
+              <span className="hint">Atualiza enquanto você digita. Vale após salvar.</span>
             </div>
           </div>
 

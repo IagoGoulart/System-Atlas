@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { Eye, FileText, Shield, ShieldCheck } from 'lucide-react'
 import Logo from '../components/Logo.jsx'
+import LoginIntro from '../components/LoginIntro.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
 import { useTheme } from '../context/ThemeContext.jsx'
@@ -34,9 +35,7 @@ export default function AuthLayout() {
           </div>
         </div>
         <div className="auth-brand-content">
-          <p className="auth-eyebrow"><span /> PORTAL INSTITUCIONAL</p>
-          <h2>{settings.institutionalText || 'Sua jornada na corporação, em um só lugar.'}</h2>
-          <p className="lead">Acompanhe sua trajetória, encontre informações oficiais e mantenha tudo em movimento.</p>
+          <LoginIntro title={settings.loginTitle} text={settings.institutionalText} />
         </div>
         <div className="auth-pillars">
           {pillars.map(([Icon, title, description]) => (
