@@ -10,9 +10,14 @@ export async function loadUser(id) {
   u.isSuper = rows.some(r => r.is_super)
   u.permissions = u.isSuper ? (await q('select key from permissions')).map(r => r.key) : [...new Set(rows.map(r => r.k).filter(Boolean))]
   if (!u.permissions.includes('portal.view')) u.permissions.push('portal.view')
+  // Cargo de base ("Todos os militares"). to_jsonb evita erro no login se a migração 012 ainda não rodou.
+  const base = await q("select rp.permission_key k from roles ro join role_permissions rp on rp.role_id=ro.id where to_jsonb(ro)->>'is_base'='true'")
+  for (const r of base) if (!u.permissions.includes(r.k)) u.permissions.push(r.k)
   // Permissões do cargo que a pessoa tem DENTRO de cada divisão: valem só enquanto ela estiver na divisão.
   const dp = await q("select distinct p.permission_key k from user_divisions ud join division_role_perms p on p.division_id=ud.division_id and p.division_role_id=ud.division_role_id where ud.user_id=$1 and p.permission_key<>'division.members'", [id])
   for (const r of dp) if (!u.permissions.includes(r.k)) u.permissions.push(r.k)
+  // Quem pode cadastrar, editar, excluir ou gerenciar também acessa a página.
+  for (const m of ['apostila', 'avaliacoes']) if (u.permissions.some(k => k.startsWith(`${m}.`)) && !u.permissions.includes(`${m}.view`)) u.permissions.push(`${m}.view`)
   return u
 }
 export const authenticate = wrap(async (req, res, next) => {

@@ -14,6 +14,8 @@ import Documents from './pages/portal/Documents.jsx'
 import Scripts from './pages/portal/Scripts.jsx'
 import ContentView from './pages/portal/ContentView.jsx'
 import ContentEditor from './pages/portal/ContentEditor.jsx'
+import Apostila from './pages/portal/Apostila.jsx'
+import Avaliacoes from './pages/portal/Avaliacoes.jsx'
 import Divisions from './pages/portal/Divisions.jsx'
 import DivisionView from './pages/portal/DivisionView.jsx'
 import SearchMilitary from './pages/portal/SearchMilitary.jsx'
@@ -67,6 +69,8 @@ export default function App() {
           <Route path="scripts/:id" element={<RP perm="scripts.view"><ContentView key="sv" path="scripts" /></RP>} />
           <Route path="scripts/:id/editar" element={<ContentEditor key="se" path="scripts" />} />
 
+          <Route path="apostila" element={<RP perm="apostila.view"><Apostila /></RP>} />
+          <Route path="avaliacoes" element={<RP perm="avaliacoes.view"><Avaliacoes /></RP>} />
           <Route path="divisoes" element={<Divisions />} />
           <Route path="divisoes/:id" element={<DivisionView />} />
           <Route path="pesquisar" element={<SearchMilitary />} />

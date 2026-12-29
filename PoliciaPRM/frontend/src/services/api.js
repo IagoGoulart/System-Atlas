@@ -19,10 +19,10 @@ export async function api(path, { method = 'GET', body } = {}) {
     res = await fetch(`${API_URL}/api${path}`, {
       method,
       credentials: 'include',
-      headers: body
+      headers: body && !(body instanceof FormData)
         ? { 'Content-Type': 'application/json' }
         : {},
-      body: body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError('Sem conexão com o servidor. Tente de novo.', 0);

@@ -6,6 +6,7 @@ import * as sec from '../controllers/security.controller.js'; import * as roles 
 import * as members from '../controllers/members.controller.js'; import * as ls from '../controllers/lessons.controller.js'; import * as leaves from '../controllers/leaves.controller.js'; import { stats } from '../controllers/stats.controller.js'; import { upload } from '../controllers/uploads.controller.js'
 import * as finance from '../controllers/finance.controller.js'
 import { MAX_UPLOAD_BYTES } from '../services/media.js'
+import * as ap from '../controllers/apostilas.controller.js'; import * as ex from '../controllers/exams.controller.js'
 const r = Router(); const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 2, parts: 3 } })
 // ===== Públicas (com limite de tentativas) =====
 r.post('/auth/register', authLimiter, auth.register); r.post('/auth/verify-habbo', authLimiter, auth.verify); r.post('/auth/login', loginLimiter, authLimiter, auth.login)
@@ -41,5 +42,14 @@ r.get('/finance/summary', P('admin.finance'), finance.summary); r.get('/finance/
 r.get('/finance/expenses', P('admin.finance'), finance.expenses); r.post('/finance/expenses', P('admin.finance'), finance.createExpense)
 r.put('/finance/expenses/:id', P('admin.finance'), finance.updateExpense); r.post('/finance/expenses/:id/cancel', P('admin.finance'), finance.cancelExpense)
 r.put('/finance/budgets', P('admin.finance'), finance.updateBudgets)
+r.put('/divisions/:id/teaching', P('divisions.manage'), divs.teaching)
+// Apostila e Avaliações: toda rota exige acesso à página; as de escrita exigem também a permissão da ação (ou "gerenciar").
+const A = P('apostila.view'), can = (m, a) => P(`${m}.${a}`, `${m}.manage`)
+r.get('/apostilas', A, ap.list); r.get('/apostilas/:id', A, ap.get); r.get('/apostilas/:id/arquivo', A, ap.file)
+r.post('/apostilas', A, can('apostila', 'create'), uploadLimiter, ap.pdf, ap.create); r.put('/apostilas/:id', A, can('apostila', 'edit'), uploadLimiter, ap.pdf, ap.update); r.delete('/apostilas/:id', A, can('apostila', 'delete'), ap.remove)
+const E = P('avaliacoes.view')
+r.get('/avaliacoes', E, ex.list); r.get('/avaliacoes/historico', E, ex.history); r.get('/avaliacoes/tentativas/:id', E, ex.attempt)
+r.get('/avaliacoes/:id', E, ex.get); r.get('/avaliacoes/:id/resultados', E, P('avaliacoes.manage'), ex.results); r.post('/avaliacoes/:id/responder', E, ex.answer)
+r.post('/avaliacoes', E, can('avaliacoes', 'create'), ex.create); r.put('/avaliacoes/:id', E, can('avaliacoes', 'edit'), ex.update); r.delete('/avaliacoes/:id', E, can('avaliacoes', 'delete'), ex.remove)
 r.post('/uploads', P('publications.manage', 'documents.manage', 'scripts.manage', 'divisions.manage', 'admin.settings'), uploadLimiter, up.single('file'), upload)
 export default r

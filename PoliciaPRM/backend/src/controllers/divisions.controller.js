@@ -18,10 +18,11 @@ export const update = wrap(async (req, res) => { const id = idParam(req); const 
   if (out) await media.releaseRemoved(out.old, out.now) // só depois do commit; nunca derruba a requisição
   res.json({ ok: true }) })
 const slugify = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'divisao'
-export const create = wrap(async (req, res) => { const b = z.object({ name: z.string().trim().min(2, 'Informe o nome da divisão.').max(60), description: z.string().trim().max(300).default('') }).parse(req.body)
+export const create = wrap(async (req, res) => { const b = z.object({ name: z.string().trim().min(2, 'Informe o nome da divisão.').max(60), description: z.string().trim().max(300).default(''), apostila: z.boolean().default(false), avaliacoes: z.boolean().default(false) }).parse(req.body)
   const r = await tx(async c => { const base = slugify(b.name); let slug = base, n = 1; while ((await c.query('select 1 from divisions where slug=$1', [slug])).rowCount) slug = `${base}-${++n}`
     const { rows: [x] } = await c.query('insert into divisions(slug,name,description) values($1,$2,$3) returning id,slug', [slug, b.name, b.description])
     await c.query("insert into division_role_perms select $1,id,'division.members' from division_roles where kind in ('lider','vice')", [x.id]) // Líder e Vice-líder gerenciam os membros
+    for (const m of ['apostila', 'avaliacoes']) if (b[m]) await setTeaching(c, x.id, m, true)
     await audit(c, { req, type: 'Divisão', action: 'Criou divisão', target: b.name, after: b }); return x }); res.status(201).json(r) })
 export const remove = wrap(async (req, res) => { const id = idParam(req)
   const old = await tx(async c => { const { rows: [d] } = await c.query('select name,image_public_id from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
@@ -63,5 +64,20 @@ export const setMember = wrap(async (req, res) => {
     if (isLead(r.kind)) { const t = await c.query('select 1 from user_divisions ud join division_roles dr on dr.id=ud.division_role_id where ud.division_id=$1 and dr.kind=$2 and ud.user_id<>$3', [id, r.kind, u.id]); if (t.rowCount) throw new AppError(409, `Esta divisão já tem ${r.kind === 'lider' ? 'um Líder' : 'um Vice-líder'}. Troque o cargo dele antes.`) }
     await c.query('insert into user_divisions(user_id,division_id,division_role_id) values($1,$2,$3) on conflict (user_id,division_id) do update set division_role_id=excluded.division_role_id', [u.id, id, b.divisionRoleId])
     await audit(c, { req, type: 'Divisão', action: 'Definiu cargo na divisão', target: u.nick, after: { divisao: d.name, cargo: r.name } }); await notify(c, u.id, `Você agora é ${r.name} em ${d.name}.`, '/divisoes') })
+  res.json({ ok: true })
+})
+// ===== Ensino: liga/desliga Apostila e Avaliações na divisão. Só preenche division_role_perms (o mesmo mecanismo dos cargos). =====
+const ACTIONS = ['view', 'create', 'edit', 'delete', 'manage']
+const setTeaching = async (c, divisionId, module, on) => {
+  await c.query('delete from division_role_perms where division_id=$1 and permission_key like $2', [divisionId, `${module}.%`])
+  if (!on) return
+  await c.query("insert into division_role_perms select $1,r.id,k from division_roles r cross join unnest($2::text[]) k where r.kind in ('lider','vice')", [divisionId, ACTIONS.map(a => `${module}.${a}`)])
+  await c.query("insert into division_role_perms select $1,id,$2 from division_roles where kind='membro'", [divisionId, `${module}.view`])
+}
+export const teaching = wrap(async (req, res) => { const id = idParam(req)
+  const b = z.object({ module: z.enum(['apostila', 'avaliacoes']), enabled: z.boolean() }).parse(req.body)
+  await tx(async c => { const { rows: [d] } = await c.query('select name from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
+    await setTeaching(c, id, b.module, b.enabled)
+    await audit(c, { req, type: 'Divisão', action: b.enabled ? 'Liberou administração de ensino' : 'Removeu administração de ensino', target: d.name, after: b }) })
   res.json({ ok: true })
 })

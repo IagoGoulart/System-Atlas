@@ -1,9 +1,9 @@
 import { Home, FileText, Terminal, Users, Search, UserSearch, TrendingUp, TrendingDown, AlertTriangle, FileSignature, UserX, Ban, Tag, LayoutDashboard,
-  Gauge, Inbox, UserCog, ShieldAlert, Layers, KeyRound, ScrollText, Settings, CalendarClock, GraduationCap, Coins } from 'lucide-react'
+  Gauge, BookOpen, ClipboardCheck, Inbox, UserCog, ShieldAlert, Layers, KeyRound, ScrollText, Settings, CalendarClock, GraduationCap, Coins } from 'lucide-react'
 // Itens com `perm` só aparecem para quem tem a permissão (filtro feito em PortalLayout e AdminLayout).
 export const portalNav = [
   { group:'INÍCIO', items:[{ to:'/', label:'Home', icon:Home }] },
-  { group:'INSTITUCIONAL', items:[{ to:'/documentos', label:'Documentos', icon:FileText },{ to:'/scripts', label:'Scripts', icon:Terminal, perm:'scripts.view' },{ to:'/divisoes', label:'Divisões', icon:Users }] },
+  { group:'INSTITUCIONAL', items:[{ to:'/documentos', label:'Documentos', icon:FileText },{ to:'/scripts', label:'Scripts', icon:Terminal, perm:'scripts.view' },{ to:'/apostila', label:'Apostila', icon:BookOpen, perm:'apostila.view' },{ to:'/avaliacoes', label:'Avaliações', icon:ClipboardCheck, perm:'avaliacoes.view' },{ to:'/divisoes', label:'Divisões', icon:Users }] },
   { group:'MILITAR', items:[{ to:'/pesquisar', label:'Pesquisar Militar', icon:Search },{ to:'/militares', label:'Militares', icon:UserSearch },{ to:'/avais', label:'Avais e Trocas de Nick', icon:CalendarClock },{ to:'/aulas', label:'Aulas', icon:GraduationCap },
     { to:'/promocoes', label:'Promoções', icon:TrendingUp, perm:'operations.view' },{ to:'/rebaixamentos', label:'Rebaixamentos', icon:TrendingDown, perm:'operations.view' },{ to:'/advertencias', label:'Advertências', icon:AlertTriangle, perm:'operations.view' },
     { to:'/contratos', label:'Contratos', icon:FileSignature, perm:'operations.view' },{ to:'/demissoes', label:'Demissões', icon:UserX, perm:'operations.view' },{ to:'/lista-negra', label:'Lista Negra', icon:Ban, perm:'operations.view' },{ to:'/vendas-cargos', label:'Vendas de Cargos', icon:Tag, perm:'operations.view' }] },

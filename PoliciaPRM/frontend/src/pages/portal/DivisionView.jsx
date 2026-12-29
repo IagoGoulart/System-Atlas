@@ -24,6 +24,7 @@ import { api, uploadImage } from "../../services/api.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { prof } from "../../utils/format.js";
 import { GROUPS } from "../../utils/perms.js";
+import TeachingAccess from "../../components/TeachingAccess.jsx";
 
 const lead = (k) => k === "lider" || k === "vice";
 
@@ -557,6 +558,7 @@ export default function DivisionView() {
 
             {can && (
               <>
+                <TeachingAccess divisionId={d.id} roles={roles} onChange={reloadRoles} />
                 <h2 style={{ fontSize: 16, margin: "24px 0 4px" }}>
                   Cargos e permissões desta divisão
                 </h2>
