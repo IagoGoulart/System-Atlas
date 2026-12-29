@@ -3,7 +3,7 @@ export const list = wrap(async (req, res) => res.json(await q("select r.id,r.nam
 export const catalog = wrap(async (req, res) => res.json(await q('select key,label from permissions order by key')))
 const body = z.object({ name: z.string().trim().min(2).max(40), permissions: z.array(z.string().max(60)).max(100) })
 // O cargo de base vale para todo mundo: só aceita permissões de acesso a páginas.
-const BASE_KEYS = ['portal.view', 'scripts.view', 'apostila.view', 'avaliacoes.view']
+const BASE_KEYS = ['portal.view', 'scripts.view', 'apostila.view']
 const checkPerms = async (c, keys) => { const u = [...new Set(keys)]; const { rows: [{ n }] } = await c.query('select count(*)::int n from permissions where key=any($1)', [u]); if (n !== u.length) throw new AppError(400, 'Permissão inválida.'); return u }
 export const create = wrap(async (req, res) => { const b = body.parse(req.body)
   const r = await tx(async c => { const keys = await checkPerms(c, b.permissions); const { rows: [x] } = await c.query('insert into roles(name) values($1) returning id', [b.name]); await c.query('insert into role_permissions select $1,k from unnest($2::text[]) k', [x.id, keys]); await audit(c, { req, type: 'Alteração de cargo', action: 'Criou cargo administrativo', target: b.name, after: { permissions: keys } }); return x }); res.status(201).json(r) })

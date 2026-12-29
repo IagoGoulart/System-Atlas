@@ -154,13 +154,13 @@ function Form({ d, id, path, lessons }) {
     if (title.trim().length < 3) {
       e.title = doc
         ? "Dê um título ao documento."
-        : "Dê um título ao script.";
+        : "Dê um título à avaliação.";
     }
 
     if (!pick) {
       e.pick = doc
         ? "Escolha uma categoria."
-        : "Escolha a aula do script.";
+        : "Escolha a aula da avaliação.";
     }
 
     if (!body.replace(/<[^>]*>/g, "").trim() && !body.includes("<img")) {
@@ -195,7 +195,7 @@ function Form({ d, id, path, lessons }) {
         },
       });
 
-      toast(doc ? "Documento salvo." : "Script salvo.");
+      toast(doc ? "Documento salvo." : "Avaliação salva.");
       nav(base);
     } catch (x) {
       setFail(x.message);
@@ -208,13 +208,13 @@ function Form({ d, id, path, lessons }) {
     <>
       <Breadcrumb
         items={[
-          [doc ? "Documentos" : "Scripts", base],
-          [id ? "Editar" : doc ? "Novo documento" : "Novo script"],
+          [doc ? "Documentos" : "Avaliação", base],
+          [id ? "Editar" : doc ? "Novo documento" : "Nova avaliação"],
         ]}
       />
 
       <h1 style={{ marginBottom: 20 }}>
-        {id ? "Editar" : "Criar"} {doc ? "documento" : "script"}
+        {id ? "Editar" : "Criar"} {doc ? "documento" : "avaliação"}
       </h1>
 
       <div
@@ -329,14 +329,14 @@ function Form({ d, id, path, lessons }) {
         {mode === "html" ? (
           <HtmlEditor
             key="html"
-            label={doc ? "Conteúdo (HTML)" : "Texto do script (HTML)"}
+            label={doc ? "Conteúdo (HTML)" : "Texto da avaliação (HTML)"}
             value={body}
             onChange={setBody}
           />
         ) : (
           <RichEditor
             key="visual"
-            label={doc ? "Conteúdo" : "Texto do script"}
+            label={doc ? "Conteúdo" : "Texto da avaliação"}
             value={body}
             onChange={setBody}
           />
@@ -353,7 +353,7 @@ function Form({ d, id, path, lessons }) {
           </Link>
 
           <Button variant="primary" loading={busy} onClick={save}>
-            {doc ? "Salvar documento" : "Salvar script"}
+            {doc ? "Salvar documento" : "Salvar avaliação"}
           </Button>
         </div>
       </div>

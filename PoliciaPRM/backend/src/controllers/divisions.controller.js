@@ -18,11 +18,11 @@ export const update = wrap(async (req, res) => { const id = idParam(req); const 
   if (out) await media.releaseRemoved(out.old, out.now) // só depois do commit; nunca derruba a requisição
   res.json({ ok: true }) })
 const slugify = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'divisao'
-export const create = wrap(async (req, res) => { const b = z.object({ name: z.string().trim().min(2, 'Informe o nome da divisão.').max(60), description: z.string().trim().max(300).default(''), apostila: z.boolean().default(false), avaliacoes: z.boolean().default(false) }).parse(req.body)
+export const create = wrap(async (req, res) => { const b = z.object({ name: z.string().trim().min(2, 'Informe o nome da divisão.').max(60), description: z.string().trim().max(300).default(''), apostila: z.boolean().default(false) }).parse(req.body)
   const r = await tx(async c => { const base = slugify(b.name); let slug = base, n = 1; while ((await c.query('select 1 from divisions where slug=$1', [slug])).rowCount) slug = `${base}-${++n}`
     const { rows: [x] } = await c.query('insert into divisions(slug,name,description) values($1,$2,$3) returning id,slug', [slug, b.name, b.description])
     await c.query("insert into division_role_perms select $1,id,'division.members' from division_roles where kind in ('lider','vice')", [x.id]) // Líder e Vice-líder gerenciam os membros
-    for (const m of ['apostila', 'avaliacoes']) if (b[m]) await setTeaching(c, x.id, m, true)
+    for (const m of ['apostila']) if (b[m]) await setTeaching(c, x.id, m, true)
     await audit(c, { req, type: 'Divisão', action: 'Criou divisão', target: b.name, after: b }); return x }); res.status(201).json(r) })
 export const remove = wrap(async (req, res) => { const id = idParam(req)
   const old = await tx(async c => { const { rows: [d] } = await c.query('select name,image_public_id from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
@@ -66,7 +66,7 @@ export const setMember = wrap(async (req, res) => {
     await audit(c, { req, type: 'Divisão', action: 'Definiu cargo na divisão', target: u.nick, after: { divisao: d.name, cargo: r.name } }); await notify(c, u.id, `Você agora é ${r.name} em ${d.name}.`, '/divisoes') })
   res.json({ ok: true })
 })
-// ===== Ensino: liga/desliga Apostila e Avaliações na divisão. Só preenche division_role_perms (o mesmo mecanismo dos cargos). =====
+// ===== Ensino: liga/desliga Apostila na divisão. Só preenche division_role_perms (o mesmo mecanismo dos cargos). =====
 const ACTIONS = ['view', 'create', 'edit', 'delete', 'manage']
 const setTeaching = async (c, divisionId, module, on) => {
   await c.query('delete from division_role_perms where division_id=$1 and permission_key like $2', [divisionId, `${module}.%`])
@@ -75,7 +75,7 @@ const setTeaching = async (c, divisionId, module, on) => {
   await c.query("insert into division_role_perms select $1,id,$2 from division_roles where kind='membro'", [divisionId, `${module}.view`])
 }
 export const teaching = wrap(async (req, res) => { const id = idParam(req)
-  const b = z.object({ module: z.enum(['apostila', 'avaliacoes']), enabled: z.boolean() }).parse(req.body)
+  const b = z.object({ module: z.enum(['apostila']), enabled: z.boolean() }).parse(req.body)
   await tx(async c => { const { rows: [d] } = await c.query('select name from divisions where id=$1 for update', [id]); if (!d) throw new AppError(404, 'Divisão não encontrada.')
     await setTeaching(c, id, b.module, b.enabled)
     await audit(c, { req, type: 'Divisão', action: b.enabled ? 'Liberou administração de ensino' : 'Removeu administração de ensino', target: d.name, after: b }) })

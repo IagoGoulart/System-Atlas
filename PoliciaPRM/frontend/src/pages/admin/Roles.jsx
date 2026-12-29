@@ -5,7 +5,7 @@ export default function Roles() {
   const toast = useToast(); const { data: roles, loading, error, reload } = useApi('/roles'); const { data: cat } = useApi('/roles/permissions'); const list = roles || []
   const [cur, setCur] = useState(null); const [draft, setDraft] = useState({ name: '', perms: [] }); const [newName, setNewName] = useState(null); const [del, setDel] = useState(false); const [busy, setBusy] = useState(false)
   const r = list.find(x => x.id === cur) || list[0]; const sup = !!r?.isSuper; const base = !!r?.isBase
-  const BASE_KEYS = ['portal.view', 'scripts.view', 'apostila.view', 'avaliacoes.view']
+  const BASE_KEYS = ['portal.view', 'scripts.view', 'apostila.view']
   useEffect(() => { if (r) setDraft({ name: r.name, perms: r.permissions }) }, [r?.id, roles])
   const run = async (fn, msg) => { setBusy(true); try { const x = await fn(); toast(msg); reload(); return x ?? true } catch (e) { toast(e.message, 'error'); return false } finally { setBusy(false) } }
   const toggle = k => setDraft(d => ({ ...d, perms: d.perms.includes(k) ? d.perms.filter(x => x !== k) : [...d.perms, k] }))

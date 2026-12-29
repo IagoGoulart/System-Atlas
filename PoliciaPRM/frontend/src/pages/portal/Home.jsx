@@ -9,8 +9,8 @@ export default function Home() {
   const send = async (fields, body, msg) => { const e = {}; fields.forEach(([k, l]) => { if (!String(v[k] || '').trim()) e[k] = `Preencha: ${l.toLowerCase()}.` }); setErr(e); if (Object.keys(e).length) return
     setBusy(true); try { await api('/requests', { method: 'POST', body }); toast(msg); close() } catch (x) { toast(x.message, 'error') } finally { setBusy(false) } }
   const quick0 = [[CalendarPlus, 'Pedir Aval', 'Solicite dias de afastamento', () => setModal('aval')], [UserCog, 'Pedir Troca de Nick', 'Atualize seu nickname', () => setModal('nick')],
-    [Search, 'Pesquisar Militar', 'Encontre qualquer militar', '/pesquisar'], [FileText, 'Documentos', 'Estatutos e orientações', '/documentos'], [Terminal, 'Scripts', 'Falas prontas para aulas', '/scripts'], [User, 'Meu Perfil', 'Veja seu histórico', prof(u.nick)]]
-  const quick = quick0.filter(x => x[1] !== 'Scripts' || u.permissions.includes('scripts.view'))
+    [Search, 'Pesquisar Militar', 'Encontre qualquer militar', '/pesquisar'], [FileText, 'Documentos', 'Estatutos e orientações', '/documentos'], [Terminal, 'Avaliação', 'Falas prontas para aulas', '/scripts'], [User, 'Meu Perfil', 'Veja seu histórico', prof(u.nick)]]
+  const quick = quick0.filter(x => x[1] !== 'Avaliação' || u.permissions.includes('scripts.view'))
   const area = (id, label, k) => <div className="field"><label htmlFor={id}>{label}</label><textarea id={id} className="textarea" rows="3" value={v[k] || ''} onChange={e => setV({ ...v, [k]: e.target.value })} />{err[k] && <span className="err">{err[k]}</span>}</div>
   return (<>
     <div className="page-head"><h1>{greet}, {u.name || u.nick}.</h1><span className="meta">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div>

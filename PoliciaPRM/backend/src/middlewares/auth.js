@@ -17,7 +17,7 @@ export async function loadUser(id) {
   const dp = await q("select distinct p.permission_key k from user_divisions ud join division_role_perms p on p.division_id=ud.division_id and p.division_role_id=ud.division_role_id where ud.user_id=$1 and p.permission_key<>'division.members'", [id])
   for (const r of dp) if (!u.permissions.includes(r.k)) u.permissions.push(r.k)
   // Quem pode cadastrar, editar, excluir ou gerenciar também acessa a página.
-  for (const m of ['apostila', 'avaliacoes']) if (u.permissions.some(k => k.startsWith(`${m}.`)) && !u.permissions.includes(`${m}.view`)) u.permissions.push(`${m}.view`)
+  for (const m of ['apostila']) if (u.permissions.some(k => k.startsWith(`${m}.`)) && !u.permissions.includes(`${m}.view`)) u.permissions.push(`${m}.view`)
   return u
 }
 export const authenticate = wrap(async (req, res, next) => {

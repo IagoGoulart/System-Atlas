@@ -43,19 +43,19 @@ export default function Scripts() {
   return (
     <>
       <PageHeader
-        title="Scripts"
-        desc="Scripts das aulas. Cada script pertence a uma aula."
+        title="Avaliação"
+        desc="Avaliações das aulas. Cada avaliação pertence a uma aula."
         actions={
           user.permissions.includes("scripts.manage") && (
             <Link className="btn btn-primary" to="/scripts/novo">
               <Plus size={16} strokeWidth={1.75} />
-              Criar script
+              Criar avaliação
             </Link>
           )
         }
       />
       <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Buscar script" />
+        <SearchInput value={q} onChange={setQ} placeholder="Buscar avaliação" />
         <Select
           label="Filtrar por aula"
           placeholder="Todas as aulas"
@@ -98,7 +98,7 @@ export default function Scripts() {
         ) : dq || lessonSel || tab !== "Todos" ? (
           <Empty
             icon={SearchX}
-            title="Nenhum script encontrado"
+            title="Nenhuma avaliação encontrada"
             text="Ajuste a busca ou o filtro de aula."
             action={
               <Button
@@ -115,8 +115,8 @@ export default function Scripts() {
         ) : (
           <Empty
             icon={Terminal}
-            title="Nenhum script ainda"
-            text="Os scripts criados aparecerão aqui."
+            title="Nenhuma avaliação ainda"
+            text="As avaliações criadas aparecerão aqui."
           />
         )}
       </AsyncView>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ConfirmModal, useToast } from './ui/index.js'
 import { api } from '../services/api.js'
 
-const MODULES = [['apostila', 'Apostila'], ['avaliacoes', 'Avaliações']]
+const MODULES = [['apostila', 'Apostila']]
 
 // Atalho para a divisão de ensino. Só preenche as permissões dos cargos, que continuam editáveis abaixo.
 export default function TeachingAccess({ divisionId, roles, onChange }) {
