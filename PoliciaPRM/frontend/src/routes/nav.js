@@ -6,7 +6,7 @@ export const portalNav = [
   { group:'INSTITUCIONAL', items:[{ to:'/documentos', label:'Documentos', icon:FileText },{ to:'/scripts', label:'Avaliação', icon:Terminal, perm:'scripts.view' },{ to:'/apostila', label:'Apostila', icon:BookOpen, perm:'apostila.view' },{ to:'/divisoes', label:'Divisões', icon:Users }] },
   { group:'MILITAR', items:[{ to:'/pesquisar', label:'Pesquisar Militar', icon:Search },{ to:'/militares', label:'Militares', icon:UserSearch },{ to:'/avais', label:'Avais e Trocas de Nick', icon:CalendarClock },{ to:'/aulas', label:'Aulas', icon:GraduationCap },
     { to:'/promocoes', label:'Promoções', icon:TrendingUp, perm:'operations.view' },{ to:'/rebaixamentos', label:'Rebaixamentos', icon:TrendingDown, perm:'operations.view' },{ to:'/advertencias', label:'Advertências', icon:AlertTriangle, perm:'operations.view' },
-    { to:'/contratos', label:'Contratos', icon:FileSignature, perm:'operations.view' },{ to:'/demissoes', label:'Demissões', icon:UserX, perm:'operations.view' },{ to:'/lista-negra', label:'Lista Negra', icon:Ban, perm:'operations.view' },{ to:'/vendas-cargos', label:'Vendas de Cargos', icon:Tag, perm:'operations.view' }] },
+    { to:'/contratos', label:'Contratos', icon:FileSignature, perm:'operations.view' },{ to:'/demissoes', label:'Demissões', icon:UserX, perm:'operations.view' },{ to:'/lista-negra', label:'Exonerados', icon:Ban, perm:'operations.view' },{ to:'/vendas-cargos', label:'Vendas de Cargos', icon:Tag, perm:'operations.view' }] },
   { group:'ADMINISTRAÇÃO', items:[{ to:'/admin', label:'Dashboard', icon:LayoutDashboard, perm:'admin.dashboard', ext:true },{ to:'/financeiro', label:'Finanças', icon:Coins, perm:'admin.finance', ext:true }] },
 ]
 export const adminNav = [

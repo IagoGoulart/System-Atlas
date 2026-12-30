@@ -89,7 +89,7 @@ export default function Militares() {
 
   return (
     <>
-      <PageHeader title="Militares" desc="Consulte os membros da corporação, incluindo contratados com cadastro pendente." />
+      <PageHeader title="Militares" desc="Consulte os membros da corporação, incluindo perfis com cadastro pendente." />
       <div className="directory-toolbar">
         <SearchInput value={query} onChange={filter(setQuery)} placeholder="Buscar por nickname" />
         <Select id="military-rank" label="Patente" placeholder="Todas as patentes" options={(ranks || []).map(item => item.name)} value={rank} onChange={filter(setRank)} />

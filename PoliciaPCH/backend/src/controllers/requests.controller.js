@@ -25,7 +25,9 @@ export const decide = wrap(async (req, res) => {
       // Contratado entra com a patente do contrato; sem contrato, com a patente inicial.
       const { rows: [ct] } = await c.query(`${CONTRACT}$1 and (o.target_user_id is null or o.target_user_id=$2) order by o.created_at desc limit 1`, [u.habbo_unique_id, id]); // A patente do PERFIL manda (ela pode ter mudado por promoção/rebaixamento antes do cadastro); sem contrato ativo, patente inicial.
       if (ct && u.rank_id && u.rank_id !== ct.rank_id) { const { rows: [cur] } = await c.query('select name from ranks where id=$1', [u.rank_id]); entry = { id: u.rank_id, name: cur.name, contractId: ct.id } }
-      else entry = ct ? { id: ct.rank_id, name: ct.rank, contractId: ct.id } : def
+      else if (ct) entry = { id: ct.rank_id, name: ct.rank, contractId: ct.id }
+      else if (u.rank_id) { const { rows: [cur] } = await c.query('select name from ranks where id=$1', [u.rank_id]); entry = { id: u.rank_id, name: cur.name } } // promovido antes de se cadastrar
+      else entry = def
       await c.query("update users set status='ativo',rank_id=$1,joined_at=current_date,approved_at=now(),approved_by=$2,status_changed_at=now(),status_changed_by=$2,updated_at=now() where id=$3", [entry.id, a.id, id])
       if (ct) await c.query('update operations set target_user_id=$1 where id=$2 and target_user_id is null', [id, ct.id]) // liga o contrato à pessoa (aparece no histórico)
       await notify(c, id, ct ? `Seu cadastro foi aprovado. Você entra como ${entry.name}. Bem-vindo!` : 'Seu cadastro foi aprovado. Bem-vindo!', '/') }

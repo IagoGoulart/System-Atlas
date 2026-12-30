@@ -498,3 +498,5 @@ html[data-theme='dark'] .nick-pop .hs-i.on{background:var(--panel)}
 .login-preview .auth-eyebrow{margin:0 0 10px;font-size:10px}
 .login-preview h2{font-size:22px;line-height:1.2}
 .login-preview .lead{margin:10px 0 0;font-size:13px;line-height:1.6;color:#D4E5DD}
+/* Menu lateral sem barra de rolagem visível (a rolagem com mouse/toque continua funcionando) */
+.side{scrollbar-width:none}.side::-webkit-scrollbar{display:none}

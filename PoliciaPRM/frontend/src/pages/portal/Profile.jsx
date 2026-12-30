@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
+import { Ban,
   AlertTriangle,
   BadgeCheck,
   CalendarClock,
@@ -32,6 +32,7 @@ const EVENT_TYPES = {
   contract: ['blue', FileSignature, 'Contratação'],
   dismissal: ['red', UserX, 'Demissão'],
   sale: ['blue', Tag, 'Venda de cargo'],
+  exoneration: ['red', Ban, 'Exoneração'],
 }
 const STATUS = {
   ativo: ['green', 'Ativo'],

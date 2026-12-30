@@ -507,3 +507,5 @@ html[data-theme='dark'] .nick-pop .hs-i.on{background:var(--panel)}
 /* Formulários: rótulos, checkboxes e campo de arquivo ocupam só o próprio tamanho (o espaço vazio ao lado não é clicável). */
 .field>label,.field>.chk,.field>input[type=file]{align-self:flex-start;max-width:100%}
 .field>input[type=file]{width:fit-content}
+/* Menu lateral sem barra de rolagem visível (a rolagem com mouse/toque continua funcionando) */
+.side{scrollbar-width:none}.side::-webkit-scrollbar{display:none}

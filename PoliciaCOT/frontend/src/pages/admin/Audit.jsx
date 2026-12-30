@@ -1,7 +1,7 @@
 import { useState } from 'react'; import { Eye, Trash2, SearchX } from 'lucide-react'
 import { Avatar, Button, ConfirmModal, Empty, Field, Modal, PageHeader, Select, useToast } from '../../components/ui/index.js'; import AsyncView from '../../components/AsyncView.jsx'; import { useApi, useDebounced } from '../../hooks/useApi.js'; import { api } from '../../services/api.js'; import { useAuth } from '../../context/AuthContext.jsx'; import { fmt } from '../../utils/format.js'
 const PER = { 'Hoje': 0, 'Últimos 7 dias': 7, 'Últimos 30 dias': 30 }
-const TYPES = ['Promoção', 'Rebaixamento', 'Advertência', 'Contrato', 'Demissão', 'Lista negra', 'Venda de cargo', 'Anulação', 'Aprovação', 'Segurança', 'Alteração de cargo', 'Configuração', 'Divisão', 'Aula', 'Publicação', 'Documento', 'Script', 'Auditoria']
+const TYPES = ['Promoção', 'Rebaixamento', 'Advertência', 'Contrato', 'Demissão', 'Exoneração', 'Venda de cargo', 'Anulação', 'Aprovação', 'Segurança', 'Alteração de cargo', 'Configuração', 'Divisão', 'Aula', 'Publicação', 'Documento', 'Script', 'Auditoria']
 const Block = ({ title, bg, obj }) => <div style={{ background: bg }}><div className="meta">{title}</div>{obj ? Object.entries(obj).map(([k, v]) => <div key={k}><strong>{k}:</strong> {typeof v === 'object' ? JSON.stringify(v) : String(v)}</div>) : <span>-</span>}</div>
 export default function Audit() {
   const toast = useToast(); const { user } = useAuth(); const [by, setBy] = useState(''); const [who, setWho] = useState(''); const [type, setType] = useState(''); const [per, setPer] = useState(''); const [page, setPage] = useState(1); const [sel, setSel] = useState(null); const [del, setDel] = useState(null)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleDollarSign, Coins, Download, Info, Pencil, Plus, Receipt, ShoppingCart, Wallet } from 'lucide-react'
+import { CircleDollarSign, Coins, Download, Pencil, Plus, Receipt, ShoppingCart, Wallet } from 'lucide-react'
 import { Avatar, Button, Empty, Field, Modal, PageHeader, Pagination, Select, Tabs, useToast } from '../../components/ui/index.js'
 import AsyncView from '../../components/AsyncView.jsx'
 import { BarChart } from '../../components/Charts.jsx'
@@ -348,14 +348,6 @@ export default function Finance() {
           </Button>
         }
       />
-
-      <div className="note finance-note">
-        <Info size={18} />
-        <span>
-          Registre cada compra ou verba uma vez, identificando quem comprou.
-          O baú controla o saldo e faz os pagamentos; não é necessário anotar cada membro.
-        </span>
-      </div>
 
       <Tabs tabs={GROUPS} value={groupBy} onChange={setGroupBy} />
 

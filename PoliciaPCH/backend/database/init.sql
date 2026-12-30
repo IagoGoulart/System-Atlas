@@ -184,7 +184,7 @@ insert into divisions(slug,name) values ('rh','Recursos Humanos'),('marketing','
 insert into division_roles(name,kind,sort_order) values ('Líder','lider',1),('Vice-líder','vice',2),('Integrante','membro',3);
 insert into permissions(key,label) values
  ('portal.view','Acessar o portal'),('operations.view','Ver listagens de operações'),('hr.operations','Promover, rebaixar, advertir, contratar e registrar vendas'),
- ('hr.dismiss','Demitir e usar a lista negra'),('documents.manage','Criar e editar documentos'),('scripts.view','Ver scripts'),('scripts.manage','Criar, editar e excluir scripts'),('lessons.register','Registrar aulas'),('admin.lessons','Dashboard: aulas'),('division.members','Gerenciar os membros da própria divisão'),('publications.manage','Criar e editar publicações'),
+ ('hr.dismiss','Demitir e exonerar'),('documents.manage','Criar e editar documentos'),('scripts.view','Ver scripts'),('scripts.manage','Criar, editar e excluir scripts'),('lessons.register','Registrar aulas'),('admin.lessons','Dashboard: aulas'),('division.members','Gerenciar os membros da própria divisão'),('publications.manage','Criar e editar publicações'),
  ('divisions.manage','Gerenciar divisões'),('admin.dashboard','Dashboard: visão geral'),('admin.requests','Dashboard: solicitações'),('admin.security','Dashboard: segurança'),
  ('admin.members','Dashboard: membros'),('admin.ranks','Dashboard: hierarquia e patentes'),('admin.roles','Dashboard: cargos e permissões'),('admin.audit','Dashboard: log de auditoria'),('admin.settings','Dashboard: configurações'),('admin.finance','Dashboard: financeiro');
 insert into roles(name,is_super) values ('Administração Máxima',true),('Recursos Humanos',false),('Corregedoria',false),('Marketing',false);
